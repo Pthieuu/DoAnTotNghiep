@@ -3,15 +3,21 @@
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
-import { VRM, VRMExpressionPresetName, VRMLoaderPlugin, VRMUtils } from "@pixiv/three-vrm";
+import {
+  VRM,
+  VRMExpressionPresetName,
+  VRMHumanBoneName,
+  VRMLoaderPlugin,
+  VRMUtils,
+} from "@pixiv/three-vrm";
 
 export type AvatarState = "idle" | "listening" | "thinking" | "speaking";
 
-const stateExpression: Record<AvatarState, VRMExpressionPresetName> = {
-  idle: "neutral",
-  listening: "relaxed",
-  thinking: "surprised",
-  speaking: "neutral",
+export type SpeechMetrics = {
+  volume: number;
+  low: number;
+  mid: number;
+  high: number;
 };
 
 type Props = {
@@ -19,25 +25,206 @@ type Props = {
   className?: string;
   onReady?: (expressions: string[]) => void;
   horizontalOffset?: number;
+  modelUrl?: string;
+  getSpeechMetrics?: () => SpeechMetrics;
 };
 
-export default function VrmAvatar({ state, className, onReady, horizontalOffset = 0 }: Props) {
+const VISEMES = ["aa", "ih", "ou", "ee", "oh"] as const satisfies readonly VRMExpressionPresetName[];
+const MOOD_PRESETS = ["relaxed", "happy", "neutral"] as const satisfies readonly VRMExpressionPresetName[];
+
+const stateMoodTargets: Record<AvatarState, Record<typeof MOOD_PRESETS[number], number>> = {
+  idle: { relaxed: 0.22, happy: 0.12, neutral: 0.0 },
+  listening: { relaxed: 0.30, happy: 0.22, neutral: 0.0 },
+  thinking: { relaxed: 0.05, happy: 0.0, neutral: 0.40 },
+  speaking: { relaxed: 0.16, happy: 0.18, neutral: 0.0 },
+};
+
+function damp(current: number, target: number, speed: number, delta: number): number {
+  return current + (target - current) * (1 - Math.exp(-speed * delta));
+}
+
+/** Compute target vowel weights from real-time speech frequency bands. */
+function computeVisemeTargets(
+  activeState: AvatarState,
+  time: number,
+  metrics?: SpeechMetrics
+): Record<typeof VISEMES[number], number> {
+  const zero: Record<typeof VISEMES[number], number> = { aa: 0, ih: 0, ou: 0, ee: 0, oh: 0 };
+  if (activeState !== "speaking") return zero;
+
+  if (metrics && metrics.volume > 0) {
+    const noiseFloor = 0.025;
+    if (metrics.volume <= noiseFloor) return zero;
+    const open = Math.min(0.82, Math.max(0, (metrics.volume - noiseFloor) * 3.1));
+    const totalBand = metrics.low + metrics.mid + metrics.high + 0.0001;
+    const lowRatio = metrics.low / totalBand;
+    const midRatio = metrics.mid / totalBand;
+    const highRatio = metrics.high / totalBand;
+
+    // Gentle organic coarticulation across Japanese vowels synced to speech amplitude.
+    const cycleA = 0.5 + 0.5 * Math.sin(time * 7.2);
+    const cycleB = 0.5 + 0.5 * Math.cos(time * 5.3);
+
+    const aa = open * Math.min(1, midRatio * 1.45 + 0.18 * cycleA);
+    const oh = open * Math.min(0.85, lowRatio * 1.25 + 0.15 * cycleB);
+    const ou = open * Math.min(0.75, lowRatio * 0.85 * (1 - cycleA * 0.4));
+    const ih = open * Math.min(0.8, highRatio * 1.35 * (0.6 + 0.4 * cycleA));
+    const ee = open * Math.min(0.8, (midRatio * 0.5 + highRatio * 0.7) * (0.5 + 0.5 * cycleB));
+
+    const sum = aa + oh + ou + ih + ee;
+    const scale = sum > 0.9 ? 0.9 / sum : 1;
+    return {
+      aa: aa * scale,
+      ih: ih * scale,
+      ou: ou * scale,
+      ee: ee * scale,
+      oh: oh * scale,
+    };
+  }
+
+  // Soft syllabic fallback only when no audio analyser is connected.
+  const syllable = Math.max(0, Math.sin(time * 8.5) * 0.65 + Math.sin(time * 13.7) * 0.35);
+  const pause = Math.sin(time * 1.9) > -0.65 ? 1 : 0;
+  const open = 0.45 * syllable * pause;
+  const blend = 0.5 + 0.5 * Math.sin(time * 3.4);
+  return {
+    aa: open * (0.55 + 0.25 * blend),
+    ih: open * 0.22 * (1 - blend),
+    ou: open * 0.28 * blend,
+    ee: open * 0.18 * (1 - blend),
+    oh: open * 0.32 * blend,
+  };
+}
+
+const CORE_BONES: readonly VRMHumanBoneName[] = [
+  "hips", "spine", "chest", "upperChest", "neck", "head",
+  "leftShoulder", "rightShoulder",
+  "leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm", "leftHand", "rightHand",
+  "leftUpperLeg", "rightUpperLeg", "leftLowerLeg", "rightLowerLeg", "leftFoot", "rightFoot",
+];
+
+const FINGER_BONE_SUFFIXES = [
+  "ThumbMetacarpal", "ThumbProximal", "ThumbDistal",
+  "IndexProximal", "IndexIntermediate", "IndexDistal",
+  "MiddleProximal", "MiddleIntermediate", "MiddleDistal",
+  "RingProximal", "RingIntermediate", "RingDistal",
+  "LittleProximal", "LittleIntermediate", "LittleDistal",
+] as const;
+
+const TRACKED_BONES: readonly VRMHumanBoneName[] = [
+  ...CORE_BONES,
+  ...FINGER_BONE_SUFFIXES.flatMap((suffix) => [`left${suffix}`, `right${suffix}`] as VRMHumanBoneName[]),
+];
+
+const FINGER_CURL_SPECS = [
+  { name: "Index", prox: 0.10, inter: 0.14, dist: 0.08, splay: -0.04 },
+  { name: "Middle", prox: 0.14, inter: 0.19, dist: 0.11, splay: 0.0 },
+  { name: "Ring", prox: 0.20, inter: 0.26, dist: 0.15, splay: 0.03 },
+  { name: "Little", prox: 0.26, inter: 0.32, dist: 0.19, splay: 0.06 },
+] as const;
+
+type ArmSide = "left" | "right";
+type ArmPoseAngles = {
+  shZ: number;
+  uaX: number; uaY: number; uaZ: number;
+  laX: number; laY: number; laZ: number;
+  haX: number; haY: number; haZ: number;
+  fingerOpen: number;
+};
+
+/** Compute natural asymmetric presenter/speaker arm, wrist, and finger openness targets. */
+function computePresentingArmPose(
+  side: ArmSide,
+  breath: number,
+  gestureTime: number,
+  speakWeight: number,
+  thinkWeight: number,
+  voiceEnergy: number,
+  lead: number
+): ArmPoseAngles {
+  const restBreath = breath * 0.012;
+  const phaseShift = side === "right" ? 0.0 : 1.45;
+  const openAmt = 0.5 + 0.5 * Math.sin(
+    gestureTime * (side === "right" ? 0.56 : 0.62) + (side === "right" ? 0.2 : -0.4)
+  );
+  const energyScale = 0.45 + 0.55 * voiceEnergy;
+  const beat = (
+    0.58 * Math.sin(gestureTime * (side === "right" ? 2.2 : 1.85) + phaseShift) +
+    0.42 * Math.sin(gestureTime * (side === "right" ? 1.32 : 1.12) + phaseShift * 0.5)
+  ) * energyScale;
+  const pulse = 0.5 + 0.5 * beat;
+  const emphasis = speakWeight * (0.30 + 0.70 * lead);
+
+  const shZ = THREE.MathUtils.lerp(
+    -0.05 - restBreath,
+    -0.02 + emphasis * 0.045 + pulse * 0.015 * speakWeight,
+    speakWeight
+  );
+  // Rest pose lets arms hang calmly along the sides with a soft elbow bend (no stiff forward hover).
+  let uaX = THREE.MathUtils.lerp(0.03, -0.06 - emphasis * 0.16 - pulse * 0.07, speakWeight);
+  let uaY = THREE.MathUtils.lerp(
+    -0.04,
+    -0.22 + openAmt * 0.18 * emphasis + Math.sin(gestureTime * 0.72 + phaseShift) * 0.05 * emphasis,
+    speakWeight
+  );
+  let uaZ = THREE.MathUtils.lerp(
+    -1.18 + restBreath,
+    -1.04 + emphasis * 0.22 + openAmt * 0.05 * emphasis + pulse * 0.05,
+    speakWeight
+  );
+
+  let laX = THREE.MathUtils.lerp(0.02, 0.22 + emphasis * 0.14 + openAmt * 0.14 * emphasis + beat * 0.07, speakWeight);
+  let laY = THREE.MathUtils.lerp(
+    -0.20,
+    -1.32 + openAmt * 0.28 * emphasis - (1 - openAmt) * 0.14 * emphasis,
+    speakWeight
+  );
+  let laZ = THREE.MathUtils.lerp(restBreath * 0.4, 0.14 + emphasis * 0.28 + pulse * 0.12, speakWeight);
+
+  let haX = THREE.MathUtils.lerp(0.06, -1.10 - emphasis * 0.22 - openAmt * 0.14 * emphasis, speakWeight);
+  let haY = THREE.MathUtils.lerp(0.0, -0.02 - openAmt * 0.16 * emphasis + beat * 0.12 * emphasis, speakWeight);
+  let haZ = THREE.MathUtils.lerp(-0.08, 0.04 + beat * 0.12 * emphasis, speakWeight);
+  let fingerOpen = THREE.MathUtils.lerp(
+    0.18,
+    0.52 + 0.35 * emphasis * (0.5 + 0.5 * openAmt) + 0.12 * pulse * speakWeight,
+    speakWeight
+  );
+
+  // Subtle calm pause on the dominant arm while thinking.
+  if (side === "right" && thinkWeight > 0.001) {
+    uaX = THREE.MathUtils.lerp(uaX, 0.0, thinkWeight);
+    uaY = THREE.MathUtils.lerp(uaY, -0.08, thinkWeight);
+    uaZ = THREE.MathUtils.lerp(uaZ, -1.16, thinkWeight);
+    laX = THREE.MathUtils.lerp(laX, 0.04, thinkWeight);
+    laY = THREE.MathUtils.lerp(laY, -0.42, thinkWeight);
+    laZ = THREE.MathUtils.lerp(laZ, 0.04, thinkWeight);
+    haX = THREE.MathUtils.lerp(haX, -0.10, thinkWeight);
+    haY = THREE.MathUtils.lerp(haY, 0.0, thinkWeight);
+    haZ = THREE.MathUtils.lerp(haZ, -0.05, thinkWeight);
+    fingerOpen = THREE.MathUtils.lerp(fingerOpen, 0.22, thinkWeight);
+  }
+
+  return { shZ, uaX, uaY, uaZ, laX, laY, laZ, haX, haY, haZ, fingerOpen };
+}
+
+export default function VrmAvatar({
+  state,
+  className,
+  onReady,
+  horizontalOffset = 0,
+  modelUrl = "/models/Hiro.vrm",
+  getSpeechMetrics,
+}: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef(state);
+  const onReadyRef = useRef(onReady);
+  const speechMetricsRef = useRef(getSpeechMetrics);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
-  const mouseRef = useRef({ x: 0, y: 0 });
-
-  useEffect(() => {
-    const handleMouseMove = (e: MouseEvent) => {
-      mouseRef.current.x = (e.clientX / window.innerWidth) * 2 - 1;
-      mouseRef.current.y = -(e.clientY / window.innerHeight) * 2 + 1;
-    };
-    window.addEventListener("mousemove", handleMouseMove);
-    return () => window.removeEventListener("mousemove", handleMouseMove);
-  }, []);
 
   useEffect(() => { stateRef.current = state; }, [state]);
+  useEffect(() => { onReadyRef.current = onReady; }, [onReady]);
+  useEffect(() => { speechMetricsRef.current = getSpeechMetrics; }, [getSpeechMetrics]);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -47,18 +234,29 @@ export default function VrmAvatar({ state, className, onReady, horizontalOffset 
     let vrm: VRM | null = null;
     let renderer: THREE.WebGLRenderer | null = null;
     let fitCamera: (() => void) | null = null;
+
     const bodyBones: Record<string, THREE.Object3D> = {};
     const bodyRest: Record<string, THREE.Quaternion> = {};
+
     const scene = new THREE.Scene();
     scene.background = null;
-    const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 100);
-    scene.add(new THREE.HemisphereLight(0xe8f3ff, 0x71809a, 2.2));
-    const key = new THREE.DirectionalLight(0xffedd8, 2.6);
-    key.position.set(-2.5, 4, 4);
-    scene.add(key);
-    const fill = new THREE.DirectionalLight(0x8fbaff, 1.2);
-    fill.position.set(3, 2, -2);
-    scene.add(fill);
+    const camera = new THREE.PerspectiveCamera(28, 1, 0.1, 100);
+
+    // 3-point studio portrait lighting for natural skin depth and hair highlights.
+    scene.add(new THREE.HemisphereLight(0xf8fafc, 0x475569, 1.05));
+    const keyLight = new THREE.DirectionalLight(0xfff1e2, 1.75);
+    keyLight.position.set(-1.8, 3.2, 3.5);
+    scene.add(keyLight);
+    const fillLight = new THREE.DirectionalLight(0xdbeafe, 0.72);
+    fillLight.position.set(2.4, 1.8, 2.0);
+    scene.add(fillLight);
+    const rimLight = new THREE.DirectionalLight(0xe0f2fe, 0.95);
+    rimLight.position.set(0.5, 2.8, -3.0);
+    scene.add(rimLight);
+
+    const lookAtTarget = new THREE.Object3D();
+    scene.add(lookAtTarget);
+
     const clock = new THREE.Clock();
 
     try {
@@ -66,9 +264,7 @@ export default function VrmAvatar({ state, className, onReady, horizontalOffset 
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1;
-      // Keep the canvas CSS box equal to the host. Its drawing-buffer pixels
-      // scale with devicePixelRatio, but must not change its on-screen size.
+      renderer.toneMappingExposure = 0.96;
       renderer.domElement.style.width = "100%";
       renderer.domElement.style.height = "100%";
       renderer.domElement.style.display = "block";
@@ -111,65 +307,129 @@ export default function VrmAvatar({ state, className, onReady, horizontalOffset 
 
     const loader = new GLTFLoader();
     loader.register((parser) => new VRMLoaderPlugin(parser));
-    loader.load("/models/Hiro.vrm", (gltf) => {
+    loader.load(modelUrl, (gltf) => {
       if (disposed) {
         VRMUtils.deepDispose(gltf.scene);
         return;
       }
       vrm = gltf.userData.vrm as VRM;
       const humanoid = vrm.humanoid;
-      const boneNames = [
-        "leftUpperArm", "rightUpperArm", "leftLowerArm", "rightLowerArm", "leftHand", "rightHand",
-        "leftUpperLeg", "rightUpperLeg", "leftLowerLeg", "rightLowerLeg", "leftFoot", "rightFoot"
-      ] as const;
-      for (const name of boneNames) {
+      for (const name of TRACKED_BONES) {
         const bone = humanoid?.getNormalizedBoneNode(name);
         if (bone) {
           bodyBones[name] = bone;
           bodyRest[name] = bone.quaternion.clone();
         }
       }
+
       scene.add(vrm.scene);
       VRMUtils.rotateVRM0(vrm);
 
-      const applyBodyPose = (time: number, activeState: AvatarState) => {
-        // Tăng biên độ để cử động rõ rệt hơn
-        const amplitude = activeState === "speaking" ? 0.6 : activeState === "listening" ? 0.3 : 0.15;
-        const wave = Math.sin(time * (activeState === "thinking" ? 1.15 : 1.8));
-        // One short greeting when the avatar enters the room, then return to the
-        // regular interview gestures without changing the camera or framing.
-        const greeting = time < 3.6 ? Math.sin((time / 3.6) * Math.PI) : 0;
-        const speakingGesture = activeState === "speaking" ? 0.12 * (0.5 + 0.5 * Math.sin(time * 1.4)) : 0;
-        const pose = (name: string, base: [number, number, number], motion: [number, number, number]) => {
-          const bone = bodyBones[name];
-          const rest = bodyRest[name];
-          if (!bone || !rest) return;
-          const offset = new THREE.Quaternion().setFromEuler(new THREE.Euler(
-            base[0] + motion[0] * wave * amplitude,
-            base[1] + motion[1] * wave * amplitude,
-            base[2] + motion[2] * wave * amplitude,
-          ));
-          bone.quaternion.copy(rest).multiply(offset);
-        };
-        // Arms (Tăng biên độ cử động tay)
-        pose("leftUpperArm", [0, 0, -0.85], [0.2, 0.4, 0.3]);
-        pose("rightUpperArm", [0, 0, 0.85 + greeting * 0.78 + speakingGesture], [0.2, -0.4, -0.3]);
-        pose("leftLowerArm", [0.12, 0, 0], [0.4, 0.2, 0.3]);
-        pose("rightLowerArm", [0.12 + greeting * 0.9 + speakingGesture * 0.5, 0, 0], [0.4, -0.2, -0.3]);
-        pose("leftHand", [0, 0, 0], [0.2, 0.1, 0.2]);
-        pose("rightHand", [0, Math.sin(time * 9) * 0.38 * greeting, Math.sin(time * 6) * 0.08 * greeting], [0.2, -0.1, -0.2]);
-        // Legs (Tăng biên độ nhún nhảy chân)
-        pose("leftUpperLeg", [0, 0, -0.05], [0.1, 0.1, 0]);
-        pose("rightUpperLeg", [0, 0, 0.05], [-0.1, 0.1, 0]);
-        pose("leftLowerLeg", [0.05, 0, 0], [0.15, 0, 0]);
-        pose("rightLowerLeg", [0.05, 0, 0], [0.15, 0, 0]);
+      if (vrm.lookAt) {
+        vrm.lookAt.target = lookAtTarget;
+      }
+
+      const eulerScratch = new THREE.Euler();
+      const quatScratch = new THREE.Quaternion();
+      const poseBone = (name: string, x: number, y: number, z: number) => {
+        const bone = bodyBones[name];
+        const rest = bodyRest[name];
+        if (!bone || !rest) return;
+        eulerScratch.set(x, y, z);
+        quatScratch.setFromEuler(eulerScratch);
+        bone.quaternion.copy(rest).multiply(quatScratch);
+      };
+      // Reflection across the YZ plane preserves X rotation and negates Y and Z.
+      const poseMirrored = (side: ArmSide, suffix: string, x: number, y: number, z: number) => {
+        const sign = side === "left" ? 1 : -1;
+        poseBone(`${side}${suffix}`, x, sign * y, sign * z);
+      };
+      const poseFingers = (side: ArmSide, openness: number) => {
+        const relax = 1 - openness;
+        poseMirrored(side, "ThumbMetacarpal", 0.20 + relax * 0.08, -0.14 - relax * 0.10, -0.06 - relax * 0.08);
+        poseMirrored(side, "ThumbProximal", 0.10 + relax * 0.06, -0.10 - relax * 0.12, -0.06 - relax * 0.08);
+        poseMirrored(side, "ThumbDistal", 0, -0.12 - relax * 0.14, 0);
+
+        const curlScale = 0.55 + relax * 0.85;
+        for (const finger of FINGER_CURL_SPECS) {
+          poseMirrored(side, `${finger.name}Proximal`, 0, finger.splay, -finger.prox * curlScale);
+          poseMirrored(side, `${finger.name}Intermediate`, 0, 0, -finger.inter * curlScale);
+          poseMirrored(side, `${finger.name}Distal`, 0, 0, -finger.dist * curlScale);
+        }
       };
 
-      // Measure after posing so the camera fit follows the visible avatar rather
-      // than the VRM origin or its unposed skeleton.
-      applyBodyPose(0, "idle");
+      const applyInterviewPosture = (
+        time: number,
+        gestureTime: number,
+        nodAmount: number,
+        speakWeight: number,
+        listenWeight: number,
+        thinkWeight: number,
+        voiceEnergy: number
+      ) => {
+        const breath = Math.sin(time * 1.35);
+        const talkWave = Math.sin(gestureTime * 1.9) * 0.65 + Math.sin(gestureTime * 3.1) * 0.35;
+        const rightBaseLead = THREE.MathUtils.clamp(0.5 + 0.5 * Math.sin(gestureTime * 0.44 + 0.35), 0, 1);
+        const leftBaseLead = 1 - rightBaseLead;
+        const twoHandOpen = Math.pow(Math.max(0, Math.sin(gestureTime * 0.29 + 0.9)), 2);
+        const rightLead = Math.max(rightBaseLead, twoHandOpen * 0.85);
+        const leftLead = Math.max(leftBaseLead, twoHandOpen * 0.85);
+        const leadTurn = rightBaseLead - leftBaseLead;
+
+        // Subtle torso breathing, engaged presentation lean, and shift toward the leading hand.
+        poseBone("spine", 0.025 + breath * 0.008 + speakWeight * 0.025, speakWeight * leadTurn * -0.034, 0);
+        poseBone(
+          "chest",
+          breath * 0.012 + speakWeight * 0.016,
+          speakWeight * (talkWave * 0.016 + leadTurn * -0.042),
+          0
+        );
+
+        // Natural head contact, conversational micro-motion, and aizuchi nodding when listening.
+        const headPitch =
+          nodAmount * 0.14 +
+          speakWeight * Math.sin(gestureTime * 2.5) * 0.028 -
+          thinkWeight * 0.05 +
+          breath * 0.008;
+        const headYaw =
+          Math.sin(time * 0.55) * 0.020 +
+          speakWeight * (talkWave * 0.030 - leadTurn * 0.032) +
+          thinkWeight * 0.08;
+        const headRoll = listenWeight * 0.032 + Math.sin(time * 0.7) * 0.014;
+        poseBone("neck", headPitch * 0.35, headYaw * 0.35, headRoll * 0.35);
+        poseBone("head", headPitch * 0.65, headYaw * 0.65, headRoll * 0.65);
+
+        // Presenter arms, open palms, and soft finger posture across poised/speaking/thinking states.
+        const applyArm = (side: ArmSide, lead: number) => {
+          const angles = computePresentingArmPose(
+            side,
+            breath,
+            gestureTime,
+            speakWeight,
+            thinkWeight,
+            voiceEnergy,
+            lead
+          );
+          poseMirrored(side, "Shoulder", 0, 0, angles.shZ);
+          poseMirrored(side, "UpperArm", angles.uaX, angles.uaY, angles.uaZ);
+          poseMirrored(side, "LowerArm", angles.laX, angles.laY, angles.laZ);
+          poseMirrored(side, "Hand", angles.haX, angles.haY, angles.haZ);
+          poseFingers(side, angles.fingerOpen);
+        };
+        applyArm("left", leftLead);
+        applyArm("right", rightLead);
+
+        // Steady standing/seated leg posture (no leg swaying).
+        poseBone("leftUpperLeg", 0, 0, -0.02);
+        poseBone("rightUpperLeg", 0, 0, 0.02);
+        poseBone("leftLowerLeg", 0.02, 0, 0);
+        poseBone("rightLowerLeg", 0.02, 0, 0);
+      };
+
+      applyInterviewPosture(0, 0, 0, 0, 0, 0, 0);
       vrm.update(0);
       vrm.scene.updateMatrixWorld(true);
+
       const head = humanoid?.getNormalizedBoneNode("head");
       const face = vrm.scene.getObjectByName("Face");
       const faceBounds = face ? new THREE.Box3().setFromObject(face, true) : null;
@@ -177,40 +437,62 @@ export default function VrmAvatar({ state, className, onReady, horizontalOffset 
         ? faceBounds.getCenter(new THREE.Vector3())
         : head?.getWorldPosition(new THREE.Vector3()) ?? new THREE.Vector3();
 
-      // Hiro's VRoid export has an off-center model origin. Move the VRM root
-      // itself so the face is at world X=0; aiming the camera at an offset alone
-      // still makes the body appear pushed to one side in this stage.
       vrm.scene.position.x -= faceCenter.x;
       vrm.scene.updateMatrixWorld(true);
       const bounds = new THREE.Box3().setFromObject(vrm.scene, true);
       const center = bounds.getCenter(new THREE.Vector3());
-      
+
+      const hips = humanoid?.getNormalizedBoneNode("hips");
+      const hipsPosition = new THREE.Vector3();
+      hips?.getWorldPosition(hipsPosition);
+
       const chest = humanoid?.getNormalizedBoneNode("upperChest") ?? humanoid?.getNormalizedBoneNode("chest");
       const chestPosition = new THREE.Vector3();
       chest?.getWorldPosition(chestPosition);
-      
-      // Thêm 0.25 khoảng không phía trên đỉnh đầu (headroom)
-      const top = (bounds.isEmpty() ? 1.9 : bounds.max.y) + 0.25;
-      const bottom = chest ? chestPosition.y - 0.25 : (bounds.min.y + (bounds.max.y - bounds.min.y) * 0.62);
-      const frameHeight = Math.max(top - bottom, 0.85);
-      const frameWidth = bounds.isEmpty() ? 0.9 : bounds.max.x - bounds.min.x;
+
+      const top = (bounds.isEmpty() ? 1.9 : bounds.max.y) + 0.10;
+      const bottom = hips
+        ? hipsPosition.y + 0.01
+        : chest
+          ? chestPosition.y - 0.26
+          : (bounds.min.y + (bounds.max.y - bounds.min.y) * 0.56);
+      const frameHeight = Math.max(top - bottom, 0.76);
+      const frameWidth = bounds.isEmpty()
+        ? 0.82
+        : Math.max(Math.min(bounds.max.x - bounds.min.x, 0.90), 0.82);
       const target = new THREE.Vector3(0, (top + bottom) / 2, center.z);
-      
+
       fitCamera = () => {
         const requiredHeight = Math.max(frameHeight, frameWidth / Math.max(camera.aspect, 0.55));
-        const distance = requiredHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.08;
-        
+        const distance = requiredHeight / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))) * 1.04;
+
         const targetWithOffset = target.clone();
         const horizontalHalfView = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * camera.aspect;
         targetWithOffset.x += horizontalOffset * distance * horizontalHalfView;
-        
+
         camera.position.set(targetWithOffset.x, targetWithOffset.y, targetWithOffset.z + distance);
         camera.lookAt(targetWithOffset);
       };
       fitCamera();
+
       const expressions = Object.keys(vrm.expressionManager?.expressionMap ?? {});
-      onReady?.(expressions);
+      onReadyRef.current?.(expressions);
       setStatus("ready");
+
+      // Animation state tracked across frames for smooth natural transitions.
+      const exprValues: Record<string, number> = {};
+      let nextBlinkAt = 2.6;
+      let blinkProgress = -1;
+      let nextNodAt = 1.8;
+      let nodProgress = -1;
+      let nodCount = 1;
+      let gazeX = 0;
+      let gazeY = 0;
+      let speakWeight = 0;
+      let listenWeight = 0;
+      let thinkWeight = 0;
+      let voiceEnergy = 0;
+      let gestureTime = 0;
 
       const animate = () => {
         if (disposed || !renderer || !vrm) return;
@@ -218,32 +500,106 @@ export default function VrmAvatar({ state, className, onReady, horizontalOffset 
         const delta = Math.min(clock.getDelta(), 0.05);
         const time = clock.elapsedTime;
         const activeState = stateRef.current;
+
+        // 1. Randomized natural eye blink (with occasional double-blink).
+        if (blinkProgress < 0 && time >= nextBlinkAt) {
+          blinkProgress = 0;
+        }
+        let blinkValue = 0;
+        if (blinkProgress >= 0) {
+          const blinkDuration = 0.15;
+          blinkProgress += delta;
+          if (blinkProgress >= blinkDuration) {
+            blinkProgress = -1;
+            nextBlinkAt = time + (Math.random() < 0.15 ? 0.22 : 2.5 + Math.random() * 3.0);
+          } else {
+            blinkValue = Math.sin((blinkProgress / blinkDuration) * Math.PI);
+          }
+        }
+
+        // 2. Authentic Japanese listening nods (aizuchi).
+        if (activeState === "listening") {
+          if (nodProgress < 0 && time >= nextNodAt) {
+            nodProgress = 0;
+            nodCount = Math.random() < 0.45 ? 2 : 1;
+          }
+        } else {
+          nodProgress = -1;
+        }
+        let nodAmount = 0;
+        if (nodProgress >= 0) {
+          const nodDuration = nodCount === 2 ? 0.85 : 0.46;
+          nodProgress += delta;
+          if (nodProgress >= nodDuration) {
+            nodProgress = -1;
+            nextNodAt = time + 2.8 + Math.random() * 2.6;
+          } else {
+            nodAmount = Math.sin((nodProgress / nodDuration) * Math.PI * nodCount);
+            nodAmount = Math.max(0, nodAmount);
+          }
+        }
+
+        // 3. Smooth facial expressions + audio-reactive multi-vowel lip-sync.
+        const metrics = speechMetricsRef.current?.();
         const manager = vrm.expressionManager;
         if (manager) {
-          for (const name of Object.keys(manager.expressionMap)) manager.setValue(name, 0);
-          const expression = stateExpression[activeState];
-          if (manager.getExpression(expression)) manager.setValue(expression, activeState === "idle" || activeState === "speaking" ? 1 : 0.38);
-          const blinkPhase = time % 4.6;
-          if (manager.getExpression("blink")) manager.setValue("blink", blinkPhase > 4.38 ? Math.sin(((blinkPhase - 4.38) / 0.22) * Math.PI) : 0);
-          if (manager.getExpression("aa")) manager.setValue("aa", activeState === "speaking" ? 0.22 + 0.16 * (0.5 + 0.5 * Math.sin(time * 9)) : 0);
+          const moodTargets = stateMoodTargets[activeState];
+          for (const preset of MOOD_PRESETS) {
+            const nextVal = damp(exprValues[preset] ?? 0, moodTargets[preset], 6, delta);
+            exprValues[preset] = nextVal;
+            if (manager.getExpression(preset)) manager.setValue(preset, nextVal);
+          }
+
+          const visemeTargets = computeVisemeTargets(activeState, time, metrics);
+          for (const viseme of VISEMES) {
+            const targetVal = visemeTargets[viseme];
+            const prevVal = exprValues[viseme] ?? 0;
+            const speed = targetVal > prevVal ? 24 : 15;
+            const nextVal = damp(prevVal, targetVal, speed, delta);
+            exprValues[viseme] = nextVal;
+            if (manager.getExpression(viseme)) manager.setValue(viseme, nextVal);
+          }
+
+          if (manager.getExpression("blink")) {
+            manager.setValue("blink", blinkValue);
+          }
         }
-        if (head) {
-          const targetX = mouseRef.current.y * 0.4 + 0.018 * Math.sin(time * 0.9);
-          const targetY = -mouseRef.current.x * 0.5 + 0.035 * Math.sin(time * 0.65) + (activeState === "thinking" ? 0.08 : 0);
-          
-          head.rotation.x += (targetX - head.rotation.x) * 0.1;
-          head.rotation.y += (targetY - head.rotation.y) * 0.1;
-        }
-        applyBodyPose(time, activeState);
-        vrm.scene.position.y = 0.012 * Math.sin(time * 1.15);
+
+        // 4. Natural eye contact via VRMLookAt (micro-saccades + thinking glance).
+        const targetGazeX =
+          activeState === "thinking" ? 0.24 : Math.sin(time * 0.43) * 0.04;
+        const targetGazeY =
+          activeState === "thinking" ? 0.16 : Math.cos(time * 0.61) * 0.025;
+        gazeX = damp(gazeX, targetGazeX, 4.5, delta);
+        gazeY = damp(gazeY, targetGazeY, 4.5, delta);
+        lookAtTarget.position.set(
+          camera.position.x + gazeX,
+          camera.position.y + gazeY,
+          camera.position.z
+        );
+
+        // 5. Smooth state & voice-paced gesture weights (lift smoothly to speak, settle gently at rest).
+        const speakTarget = activeState === "speaking" ? 1 : 0;
+        speakWeight = damp(speakWeight, speakTarget, speakTarget > speakWeight ? 5.2 : 3.4, delta);
+        listenWeight = damp(listenWeight, activeState === "listening" ? 1 : 0, 5.0, delta);
+        thinkWeight = damp(thinkWeight, activeState === "thinking" ? 1 : 0, 5.0, delta);
+        const targetVoice =
+          activeState === "speaking" && metrics
+            ? Math.min(1, Math.max(0, (metrics.volume - 0.02) * 3.5))
+            : 0;
+        voiceEnergy = damp(voiceEnergy, targetVoice, 6.5, delta);
+        gestureTime += delta * (0.45 + speakWeight * (0.30 + 0.65 * voiceEnergy));
+
+        applyInterviewPosture(time, gestureTime, nodAmount, speakWeight, listenWeight, thinkWeight, voiceEnergy);
+        vrm.scene.position.y = 0.005 * Math.sin(time * 1.35);
         vrm.update(delta);
         renderer.render(scene, camera);
       };
       animate();
     }, undefined, (cause) => {
       if (disposed) return;
-      console.error("Failed to load Hiro.vrm", cause);
-      setError("Could not load /models/Hiro.vrm. Please check if the file is at public/models/Hiro.vrm and reload the page.");
+      console.error(`Failed to load ${modelUrl}`, cause);
+      setError(`Could not load ${modelUrl}. Please verify the VRM file exists in public/models/ and reload the page.`);
       setStatus("error");
     });
 
@@ -260,12 +616,28 @@ export default function VrmAvatar({ state, className, onReady, horizontalOffset 
       renderer?.dispose();
       renderer?.domElement.remove();
     };
-  }, [horizontalOffset, onReady, hostRef]);
+  }, [horizontalOffset, modelUrl, hostRef]);
 
-  return <div className={`relative h-full min-h-[340px] w-full overflow-hidden rounded-2xl ${className ?? ""}`}>
-    <div ref={hostRef} className="absolute inset-0" />
-    {status !== "ready" && <div role={status === "error" ? "alert" : "status"} className={`absolute inset-0 z-10 flex items-center justify-center p-6 text-center ${status === "error" ? "bg-red-50 text-red-800" : "bg-[#edf3fb]/90 text-slate-700"}`}>
-      {status === "loading" ? <div><div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-blue-200 border-t-blue-700" /><p className="font-medium">Loading Hiro character...</p></div> : <p className="max-w-sm text-sm">{error}</p>}
-    </div>}
-  </div>;
+  return (
+    <div className={`relative h-full min-h-[340px] w-full overflow-hidden rounded-2xl ${className ?? ""}`}>
+      <div ref={hostRef} className="absolute inset-0" />
+      {status !== "ready" && (
+        <div
+          role={status === "error" ? "alert" : "status"}
+          className={`absolute inset-0 z-10 flex items-center justify-center p-6 text-center ${
+            status === "error" ? "bg-red-50 text-red-800" : "bg-[#edf3fb]/90 text-slate-700"
+          }`}
+        >
+          {status === "loading" ? (
+            <div>
+              <div className="mx-auto mb-3 h-8 w-8 animate-spin rounded-full border-4 border-blue-200 border-t-blue-700" />
+              <p className="font-medium">Loading AI Interviewer...</p>
+            </div>
+          ) : (
+            <p className="max-w-sm text-sm">{error}</p>
+          )}
+        </div>
+      )}
+    </div>
+  );
 }

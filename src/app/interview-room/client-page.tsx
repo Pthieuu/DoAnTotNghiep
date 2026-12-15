@@ -390,6 +390,7 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
               hasAutoStartedRef.current = currentQuestionIndex;
               void live.start();
             }}
+            getSpeechMetrics={live.getSpeechMetrics}
           >
             {/* If in PiP mode, CandidateTile floats inside AIInterviewer */}
             {isPip && (
@@ -860,12 +861,14 @@ function AIInterviewer({
   question,
   isCompleted,
   onStartSpeech,
+  getSpeechMetrics,
   children,
 }: {
   aiState: AIState;
   question: StoredQuestion | null;
   isCompleted: boolean;
   onStartSpeech?: () => void;
+  getSpeechMetrics?: () => { volume: number; low: number; mid: number; high: number };
   children?: React.ReactNode;
 }) {
   return (
@@ -894,6 +897,7 @@ function AIInterviewer({
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
         <VrmAvatar
           state={aiState === "idle" ? "idle" : aiState}
+          getSpeechMetrics={getSpeechMetrics}
           className="h-full w-full min-h-0 rounded-none"
         />
       </div>
