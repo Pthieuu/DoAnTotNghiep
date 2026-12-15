@@ -368,61 +368,66 @@ export function DashboardContext({ data }: { data: DashboardData }) {
         </div>
       </div>
 
-      <div className={`${card} space-y-4`}>
-        <h2 className="text-lg font-bold text-primary">Latest Interview Context</h2>
-        {data.latest ? (
-          <>
-            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
-              <dt className="text-on-surface-variant">Role</dt>
-              <dd className="break-words font-semibold text-primary">{data.latest.target_role || data.latest.title}</dd>
-              <dt className="text-on-surface-variant">Company</dt>
-              <dd>{data.latest.company || "Not specified"}</dd>
-              <dt className="text-on-surface-variant">JLPT</dt>
-              <dd>{data.latest.level || "Not selected"}</dd>
-              <dt className="text-on-surface-variant">Questions</dt>
-              <dd>{data.latest.question_count}</dd>
-              <dt className="text-on-surface-variant">Language</dt>
-              <dd>
-                {data.latest.interview_language === "ja"
-                  ? "Japanese"
-                  : data.latest.interview_language === "vi"
-                  ? "Vietnamese"
-                  : "Not selected"}
-              </dd>
-            </dl>
-            <div>
-              <h3 className="mb-2 text-xs font-semibold text-on-surface-variant">JD used in this session</h3>
-              <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant">
-                {data.latest.job_description || "No job description (JD) was provided for this session."}
-              </p>
-            </div>
+      <div className={`${card} flex flex-col justify-between gap-4`}>
+        <div className="space-y-4">
+          <h2 className="text-lg font-bold text-primary">Latest Interview Context</h2>
+          {data.latest ? (
+            <>
+              <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
+                <dt className="text-on-surface-variant">Role</dt>
+                <dd className="break-words font-semibold text-primary">{data.latest.target_role || data.latest.title}</dd>
+                <dt className="text-on-surface-variant">Company</dt>
+                <dd>{data.latest.company || "Not specified"}</dd>
+                <dt className="text-on-surface-variant">JLPT</dt>
+                <dd>{data.latest.level || "Not selected"}</dd>
+                <dt className="text-on-surface-variant">Questions</dt>
+                <dd>{data.latest.question_count}</dd>
+                <dt className="text-on-surface-variant">Language</dt>
+                <dd>
+                  {data.latest.interview_language === "ja"
+                    ? "Japanese"
+                    : data.latest.interview_language === "vi"
+                    ? "Vietnamese"
+                    : "Not selected"}
+                </dd>
+              </dl>
+              <div>
+                <h3 className="mb-2 text-xs font-semibold text-on-surface-variant">JD used in this session</h3>
+                <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded-xl bg-surface-container-low p-4 text-sm text-on-surface-variant">
+                  {data.latest.job_description || "No job description (JD) was provided for this session."}
+                </p>
+              </div>
+            </>
+          ) : (
+            <p className="text-sm text-on-surface-variant">No interview sessions to display CV/JD context.</p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-3 pt-2">
+          {data.latest && (data.latest.status === "completed" || data.latest.status === "in_progress") && (
             <Link
               href={
                 data.latest.status === "completed"
                   ? `/summary?sessionId=${data.latest.id}`
-                  : data.latest.status === "in_progress"
-                  ? `/interview-room?sessionId=${data.latest.id}`
-                  : "/interview-setup"
+                  : `/interview-room?sessionId=${data.latest.id}`
               }
-              className="inline-block text-sm font-semibold text-secondary underline underline-offset-4"
+              className="inline-flex items-center gap-2 rounded-lg border border-outline-variant bg-white px-4 py-2.5 text-sm font-semibold text-primary transition-colors hover:bg-surface-container-low"
             >
-              {data.latest.status === "completed"
-                ? "View latest session results"
-                : data.latest.status === "in_progress"
-                ? "Resume ongoing session"
-                : "Set up new session"}
+              <Icon name={data.latest.status === "completed" ? "assessment" : "play_arrow"} />
+              <span>
+                {data.latest.status === "completed"
+                  ? "View Latest Results"
+                  : "Resume Ongoing Session"}
+              </span>
             </Link>
-          </>
-        ) : (
-          <p className="text-sm text-on-surface-variant">No interview sessions to display CV/JD context.</p>
-        )}
-        <Link
-          href="/interview-setup"
-          className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-secondary"
-        >
-          <Icon name="videocam" />
-          Set Up Interview
-        </Link>
+          )}
+          <Link
+            href="/interview-setup"
+            className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-secondary"
+          >
+            <Icon name="videocam" />
+            <span>Set Up Interview</span>
+          </Link>
+        </div>
       </div>
     </section>
   );
