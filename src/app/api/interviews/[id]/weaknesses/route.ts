@@ -1,6 +1,6 @@
-import { createClient } from "@/lib/supabase/server";
-import { json } from "@/lib/auth-http";
-import { identifyWeaknesses, type WeaknessPracticeAnswer } from "@/lib/weakness-practice";
+import { createClient } from "@/shared/supabase/server";
+import { json } from "@/features/auth/lib/auth-http";
+import { identifyWeaknesses, type WeaknessPracticeAnswer } from "@/features/practice/lib/weakness-practice";
 
 type AnswerRow = { question_index: number; answer: string | null; rubric_json: unknown };
 

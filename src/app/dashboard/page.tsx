@@ -1,12 +1,12 @@
 import { redirect } from "next/navigation";
-import { getUser } from "@/lib/auth";
+import { getUser } from "@/features/auth/lib/auth";
 import type { Metadata } from "next";
-import DashboardShell from "@/components/dashboard-shell";
+import DashboardShell from "@/shared/layout/dashboard-shell";
 import Link from "next/link";
-import Icon from "@/components/icon";
-import { createClient } from "@/lib/supabase/server";
-import { DashboardHero, DashboardAnalytics, DashboardContext } from "@/components/dashboard-overview";
-import { loadDashboardData } from "@/lib/dashboard-data";
+import Icon from "@/shared/ui/icon";
+import { createClient } from "@/shared/supabase/server";
+import { DashboardHero, DashboardAnalytics, DashboardContext } from "@/features/dashboard/components/dashboard-overview";
+import { loadDashboardData } from "@/features/dashboard/lib/dashboard-data";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Dashboard | Aizuchi.AI", description: "Your interview practice and progress." };

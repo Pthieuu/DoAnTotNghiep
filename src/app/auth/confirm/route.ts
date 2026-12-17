@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase/server";
-import { supabaseConfig } from "@/lib/supabase/config";
+import { createClient } from "@/shared/supabase/server";
+import { supabaseConfig } from "@/shared/supabase/config";
 
 export async function GET(request: NextRequest) {
   const token = request.nextUrl.searchParams.get("token_hash");

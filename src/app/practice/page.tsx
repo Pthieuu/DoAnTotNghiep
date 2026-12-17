@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { getUser } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import DashboardShell from "@/components/dashboard-shell";
-import DashboardPractice from "@/components/dashboard-practice";
-import { loadDashboardPractice } from "@/lib/dashboard-practice";
+import { getUser } from "@/features/auth/lib/auth";
+import { createClient } from "@/shared/supabase/server";
+import DashboardShell from "@/shared/layout/dashboard-shell";
+import DashboardPractice from "@/features/dashboard/components/dashboard-practice";
+import { loadDashboardPractice } from "@/features/dashboard/lib/dashboard-practice";
 
 export const dynamic = "force-dynamic";
 

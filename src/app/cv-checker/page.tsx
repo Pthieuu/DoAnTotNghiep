@@ -1,8 +1,8 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import { getUser } from "@/lib/auth";
-import DashboardShell from "@/components/dashboard-shell";
-import CvCheckerClient from "./client-page";
+import { getUser } from "@/features/auth/lib/auth";
+import DashboardShell from "@/shared/layout/dashboard-shell";
+import CvCheckerClient from "../../features/cv-checker/components/cv-checker-client";
 
 export const dynamic = "force-dynamic";
 

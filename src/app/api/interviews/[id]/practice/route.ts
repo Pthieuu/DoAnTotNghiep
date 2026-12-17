@@ -1,9 +1,9 @@
-import { createClient } from "@/lib/supabase/server";
-import { checkRequest, json } from "@/lib/auth-http";
-import { emptyCv, validateCv } from "@/lib/cv-schema";
-import { CRITERIA, type CriterionId } from "@/lib/interview-rubric";
-import { type WeaknessPracticeAnswer } from "@/lib/weakness-practice";
-import { buildWeaknessPracticeContext, generateWeaknessPracticeQuestions, WEAKNESS_PRACTICE_QUESTION_COUNT } from "@/lib/weakness-practice-generation";
+import { createClient } from "@/shared/supabase/server";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
+import { emptyCv, validateCv } from "@/features/cv/lib/cv-schema";
+import { CRITERIA, type CriterionId } from "@/features/interview/lib/interview-rubric";
+import { type WeaknessPracticeAnswer } from "@/features/practice/lib/weakness-practice";
+import { buildWeaknessPracticeContext, generateWeaknessPracticeQuestions, WEAKNESS_PRACTICE_QUESTION_COUNT } from "@/features/practice/lib/weakness-practice-generation";
 
 export const maxDuration = 300;
 

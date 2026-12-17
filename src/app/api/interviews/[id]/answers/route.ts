@@ -1,11 +1,11 @@
-import { createClient } from "@/lib/supabase/server";
-import { checkRequest, json } from "@/lib/auth-http";
-import { evaluateAnswer } from "@/lib/interview-evaluation";
-import { GeminiUnavailableError } from "@/lib/gemini-retry";
-import { getWeaknessPracticeSession } from "@/lib/weakness-practice";
-import { querySessionWithPractice } from "@/lib/interview-session-query";
+import { createClient } from "@/shared/supabase/server";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
+import { evaluateAnswer } from "@/features/interview/lib/interview-evaluation";
+import { GeminiUnavailableError } from "@/shared/ai/gemini-retry";
+import { getWeaknessPracticeSession } from "@/features/practice/lib/weakness-practice";
+import { querySessionWithPractice } from "@/features/interview/lib/interview-session-query";
 
-import { needsIntroduction } from "@/lib/interview-opening";
+import { needsIntroduction } from "@/features/interview/lib/interview-opening";
 
 type Question = { text: string; translation: string; focus?: string };
 type AnswerRow = { question_index: number; answer: string; score?: number };

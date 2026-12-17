@@ -23,13 +23,13 @@ function load(filePath, dependencies = {}, globals = {}) {
   return exports;
 }
 
-const personalInfoRule = load('src/lib/cv-checker/rule-engine/rules/personal-info.rule.ts');
-const educationWorkRule = load('src/lib/cv-checker/rule-engine/rules/education-work.rule.ts');
-const certificateRule = load('src/lib/cv-checker/rule-engine/rules/certificate.rule.ts');
-const skillsRule = load('src/lib/cv-checker/rule-engine/rules/skills.rule.ts');
-const formattingRule = load('src/lib/cv-checker/rule-engine/rules/formatting.rule.ts');
+const personalInfoRule = load('src/features/cv-checker/lib/rule-engine/rules/personal-info.rule.ts');
+const educationWorkRule = load('src/features/cv-checker/lib/rule-engine/rules/education-work.rule.ts');
+const certificateRule = load('src/features/cv-checker/lib/rule-engine/rules/certificate.rule.ts');
+const skillsRule = load('src/features/cv-checker/lib/rule-engine/rules/skills.rule.ts');
+const formattingRule = load('src/features/cv-checker/lib/rule-engine/rules/formatting.rule.ts');
 
-const ruleEngine = load('src/lib/cv-checker/rule-engine/index.ts', {
+const ruleEngine = load('src/features/cv-checker/lib/rule-engine/index.ts', {
   './rules/personal-info.rule': personalInfoRule,
   './rules/education-work.rule': educationWorkRule,
   './rules/certificate.rule': certificateRule,

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { analyzeCv } from "@/lib/cv-checker";
-import { createClient } from "@/lib/supabase/server";
-import { checkRequest } from "@/lib/auth-http";
+import { analyzeCv } from "@/features/cv-checker/lib";
+import { createClient } from "@/shared/supabase/server";
+import { checkRequest } from "@/features/auth/lib/auth-http";
 
 export const maxDuration = 60; // 60 seconds max execution time for AI analysis
 

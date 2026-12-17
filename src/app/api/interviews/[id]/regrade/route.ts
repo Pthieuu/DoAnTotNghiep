@@ -1,9 +1,9 @@
-import { createClient } from "@/lib/supabase/server";
-import { checkRequest, json } from "@/lib/auth-http";
-import { evaluateAnswer } from "@/lib/interview-evaluation";
-import { querySessionWithPractice } from "@/lib/interview-session-query";
+import { createClient } from "@/shared/supabase/server";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
+import { evaluateAnswer } from "@/features/interview/lib/interview-evaluation";
+import { querySessionWithPractice } from "@/features/interview/lib/interview-session-query";
 import { createClient as createAdminClient } from "@supabase/supabase-js";
-import { GeminiUnavailableError } from "@/lib/gemini-retry";
+import { GeminiUnavailableError } from "@/shared/ai/gemini-retry";
 
 type Question = { text: string; focus?: string };
 

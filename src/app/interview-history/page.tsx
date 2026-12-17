@@ -1,15 +1,15 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { getUser } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
-import DashboardShell from "@/components/dashboard-shell";
-import Icon from "@/components/icon";
+import { getUser } from "@/features/auth/lib/auth";
+import { createClient } from "@/shared/supabase/server";
+import DashboardShell from "@/shared/layout/dashboard-shell";
+import Icon from "@/shared/ui/icon";
 import {
   loadInterviewHistory,
   historyScore,
   type HistoryFilter,
-} from "@/lib/interview-history";
+} from "@/features/interview/lib/interview-history";
 
 export const dynamic = "force-dynamic";
 

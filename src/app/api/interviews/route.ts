@@ -1,8 +1,8 @@
-import { createClient } from "@/lib/supabase/server";
-import { checkRequest, json } from "@/lib/auth-http";
-import { emptyCv, validateCv, type CvData } from "@/lib/cv-schema";
-import { parseHandoff, toInterviewCv } from "@/lib/cv-checker/virtual-cv";
-import { generateInterviewQuestions } from "@/lib/interview-generation";
+import { createClient } from "@/shared/supabase/server";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
+import { emptyCv, validateCv, type CvData } from "@/features/cv/lib/cv-schema";
+import { parseHandoff, toInterviewCv } from "@/features/cv-checker/lib/virtual-cv";
+import { generateInterviewQuestions } from "@/features/interview/lib/interview-generation";
 
 export const maxDuration = 150;
 

@@ -19,19 +19,19 @@ Lỗi trả `{ error: string }`: 400 dữ liệu sai, 401 chưa đăng nhập, 4
 Client Component:
 
 ```ts
-import { getUserSettings, updateUserSettings } from "@/lib/user-settings-client";
+import { getUserSettings, updateUserSettings } from "@/features/settings/lib/user-settings-client";
 
 const settings = await getUserSettings();
 await updateUserSettings({ default_jlpt: "N2" });
 ```
 
-Server Component hoặc Server Action có thể gọi cùng tên hàm từ `@/lib/user-settings-server`. Các hàm server tự xác thực; không nhận ID người dùng từ caller. Client helpers ném Error khi thất bại để UI hiển thị thông báo và cho phép thử lại; UI cần dùng try/catch/finally để quản lý loading.
+Server Component hoặc Server Action có thể gọi cùng tên hàm từ `@/features/settings/lib/user-settings-server`. Các hàm server tự xác thực; không nhận ID người dùng từ caller. Client helpers ném Error khi thất bại để UI hiển thị thông báo và cho phép thử lại; UI cần dùng try/catch/finally để quản lý loading.
 
 Trang `/settings` yêu cầu đăng nhập, có ba tab ngang và hỗ trợ phím mũi tên/Home/End. Tab Luyện tập & Phỏng vấn cho phép sửa JLPT, ngôn ngữ, PREP/STAR và số câu hỏi; có Skeleton, thử tải lại, trạng thái lưu/lỗi và hủy chỉnh sửa. Chuyển tab giữ bản nháp. Tab Phòng Live & Âm thanh được triển khai ở giai đoạn 3 bên dưới; tab Tài khoản vẫn là khung.
 
 Giai đoạn này chỉ lưu tùy chọn, chưa thay đổi setup, giọng Gemini Live hoặc rubric chấm điểm. Việc áp dụng tùy chọn vào phiên phỏng vấn thuộc giai đoạn tiếp theo. Quyền micro thực tế phải đọc từ trình duyệt, không lưu như một quyền đã cấp trong database.
 
-Kiểm tra tự động: `node --test tests/user-settings.test.mjs tests/settings-ui.test.mjs`.
+Kiểm tra tự động: `node --test tests/settings/user-settings.test.mjs tests/settings/settings-ui.test.mjs`.
 
 Sau khi áp dụng migration, kiểm tra với hai tài khoản A/B: A tạo và sửa settings; B không thể đọc/sửa dòng A hoặc chèn dòng mang user_id của A. Kiểm tra PATCH từng trường giữ nguyên các giá trị còn lại, đăng xuất nhận 401. Các test Node dùng Supabase giả lập; chúng không thay thế kiểm tra RLS trên database thật.
 
@@ -50,7 +50,7 @@ Giọng tiếng Nhật được lấy từ speechSynthesis.getVoices và cập n
 
 Các tùy chọn Live được lưu nhưng chưa được áp dụng vào phiên Gemini Live hoặc giao diện phòng phỏng vấn trong giai đoạn này. Tốc độ điều khiển bản nghe thử Web Speech.
 
-Kiểm tra: `node --test tests/user-settings.test.mjs tests/settings-ui.test.mjs tests/settings-audio.test.mjs`.
+Kiểm tra: `node --test tests/settings/user-settings.test.mjs tests/settings/settings-ui.test.mjs tests/settings/settings-audio.test.mjs`.
 
 Kiểm tra thủ công trên HTTPS/localhost: cấp/từ chối quyền micro, hủy khi hộp thoại quyền còn mở, đổi/rút thiết bị, chuyển tab khi micro hoặc giọng đọc hoạt động; kiểm tra giọng tải muộn/không có giọng tiếng Nhật, nghe thử từng tốc độ, lưu và tải lại switch. Test tự động dùng API trình duyệt giả lập, không xác nhận chất lượng âm thanh hoặc quyền thiết bị thực tế.
 
@@ -64,4 +64,4 @@ Danger Zone gọi `DELETE /api/settings/data` với `{ target: "history" | "cvs"
 
 Xóa history dùng RPC security invoker/RLS, gỡ liên kết source_session_id trong cùng transaction rồi xóa phiên; câu trả lời được cascade. Bao gồm cả phiên đang diễn ra, báo cáo và luyện điểm yếu. Xóa CV theo batch 100: xóa tệp Storage trước rồi metadata theo ID/owner. Nếu lỗi có thể đã xóa một phần; UI báo lỗi và cho phép thử lại. CV snapshots trong lịch sử và bản nháp trình duyệt không thuộc phạm vi xóa CV, được ghi rõ trong modal. Không xóa tài khoản hoặc hồ sơ candidate_profiles.
 
-Kiểm tra bổ sung: `node --test tests/settings-account.test.mjs`. Trên Supabase thử với hai tài khoản, lịch sử có phiên luyện điểm yếu và CV có/không có tệp. Kiểm tra RLS, cascade, lỗi Storage, retry và xác nhận đúng phạm vi trước khi dùng production. Chưa thực hiện xóa dữ liệu thật trong quá trình triển khai.
+Kiểm tra bổ sung: `node --test tests/settings/settings-account.test.mjs`. Trên Supabase thử với hai tài khoản, lịch sử có phiên luyện điểm yếu và CV có/không có tệp. Kiểm tra RLS, cascade, lỗi Storage, retry và xác nhận đúng phạm vi trước khi dùng production. Chưa thực hiện xóa dữ liệu thật trong quá trình triển khai.
