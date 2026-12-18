@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
-import { getUser } from "@/lib/auth";
+import { getUser } from "@/features/auth/lib/auth";
 import type { Metadata } from "next";
-import DashboardShell from "@/components/dashboard-shell";
-import SummaryClient, { type QuestionBreakdownItem } from "./client-page";
-import { createClient } from "@/lib/supabase/server";
-import { getWeaknessPracticeSession } from "@/lib/weakness-practice";
-import { querySessionWithPractice } from "@/lib/interview-session-query";
-import type { RubricResult } from "@/lib/interview-rubric";
-import type { SummaryResult } from "@/lib/interview-summary";
+import DashboardShell from "@/shared/layout/dashboard-shell";
+import SummaryClient, { type QuestionBreakdownItem } from "../../features/interview/components/summary-client";
+import { createClient } from "@/shared/supabase/server";
+import { getWeaknessPracticeSession } from "@/features/practice/lib/weakness-practice";
+import { querySessionWithPractice } from "@/features/interview/lib/interview-session-query";
+import type { RubricResult } from "@/features/interview/lib/interview-rubric";
+import type { SummaryResult } from "@/features/interview/lib/interview-summary";
 
 function provisionalAverage(answers: Array<{ score?: number | null; rubric?: RubricResult | null }>): number | null {
   const scores = answers

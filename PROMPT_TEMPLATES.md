@@ -32,11 +32,11 @@ Tôi cần sửa lỗi trong logic [tên tính năng].
 ### Ví dụ thật trong dự án:
 ```text
 Tôi cần sửa lỗi tính điểm chuẩn hóa rubric khi tiêu chí bị thiếu dữ liệu.
-- Files liên quan: src/lib/interview-rubric.ts, tests/interview-rubric.test.mjs
+- Files liên quan: src/features/interview/lib/interview-rubric.ts, tests/interview/interview-rubric.test.mjs
 - Hàm/Component: parseRubric()
 - Mô tả lỗi & Kết quả mong muốn: Khi tiêu chí C04 (Hiểu biết vai trò) hoặc C05 (Tiếng Nhật) có status là 'insufficient_data' hoặc null, totalScore phải được tính chuẩn hóa lại dựa trên tổng trọng số của các tiêu chí thực tế đã chấm (assessedCount), đồng thời đặt cờ provisional = true. Điểm không được phép ép về 0.
-- Phạm vi KHÔNG được đụng tới: Trọng số WEIGHTS gốc (30/25/20/15/10), cấu trúc enum CRITERIA, các component UI trong src/components/rubric-details.tsx.
-- Kiểm tra lại bằng lệnh: node --test tests/interview-rubric.test.mjs && npm run typecheck
+- Phạm vi KHÔNG được đụng tới: Trọng số WEIGHTS gốc (30/25/20/15/10), cấu trúc enum CRITERIA, các component UI trong src/features/interview/components/rubric-details.tsx.
+- Kiểm tra lại bằng lệnh: node --test tests/interview/interview-rubric.test.mjs && npm run typecheck
 ```
 
 ---
@@ -56,10 +56,10 @@ Tôi muốn thêm tính năng mới: [Tên tính năng].
 ### Ví dụ thật trong dự án:
 ```text
 Tôi muốn thêm tính năng: Hỗ trợ sinh câu hỏi về văn hóa công sở Nhật (Ho-Ren-So / Manner) cho ứng viên cấp độ N2/N1.
-- Files liên quan: src/lib/interview-generation.ts, src/app/api/interviews/route.ts
+- Files liên quan: src/features/interview/lib/interview-generation.ts, src/app/api/interviews/route.ts
 - Hàm/Component: buildQuestionPrompt(), generateInterviewQuestions()
 - Kết quả mong muốn: Khi jlptLevel là 'N1' hoặc 'N2', system prompt yêu cầu AI tạo ít nhất 1 câu hỏi tình huống về cách báo cáo/liên lạc (Ho-Ren-So) hoặc quy tắc ứng xử nơi làm việc Nhật Bản. Nếu câu hỏi liên quan đến trải nghiệm quá khứ, vẫn bắt buộc trích xuất quote_from_cv hợp lệ.
-- Phạm vi KHÔNG được đụng tới: src/lib/ai-config.ts, cơ chế kết nối Ollama/OpenAI, validation chống lộ prompt (prompt leakage), bảng interview_sessions.
+- Phạm vi KHÔNG được đụng tới: src/shared/ai/ai-config.ts, cơ chế kết nối Ollama/OpenAI, validation chống lộ prompt (prompt leakage), bảng interview_sessions.
 - Kiểm tra lại bằng lệnh: npm run typecheck && npm run lint
 ```
 
@@ -80,7 +80,7 @@ Tôi muốn refactor [Tên component/file] để [Mục đích: tăng tốc, tá
 ### Ví dụ thật trong dự án:
 ```text
 Tôi muốn refactor VrmAvatar để tách logic điều khiển biểu cảm miệng (Lip Sync) và nháy mắt (Blink) ra custom hook riêng.
-- Files liên quan: src/components/vrm-avatar.tsx, tạo mới src/hooks/useVrmAnimation.ts
+- Files liên quan: src/features/interview/components/vrm-avatar.tsx, tạo mới src/features/interview/hooks/useVrmAnimation.ts
 - Hàm/Component: VrmAvatar
 - Kết quả mong muốn: Tách toàn bộ logic cập nhật VRMExpressionManager (blend shapes 'blink', 'aa', 'ih', 'ou') vào hook useVrmAnimation. Component VrmAvatar chỉ quản lý Three.js Canvas, ánh sáng và nạp model. Giữ nguyên hiệu năng 60fps khi nói chuyện.
 - Phạm vi KHÔNG được đụng tới: Đường dẫn model /models/Hiro.vrm, props của VrmAvatar ({ isSpeaking, audioLevel, isThinking }), logic kết nối WebSocket ở useGeminiLiveInterview.ts.
@@ -104,14 +104,14 @@ Tôi cần viết bộ unit test kiểm thử logic cho [Tên module logic].
 ### Ví dụ thật trong dự án:
 ```text
 Tôi cần viết bộ unit test cho module tổng kết điểm phiên phỏng vấn.
-- Files liên quan: src/lib/interview-summary.ts, tạo file tests/interview-summary.test.mjs
+- Files liên quan: src/features/interview/lib/interview-summary.ts, tạo file tests/interview/interview-summary.test.mjs
 - Hàm/Component: calculateSessionSummary(), evaluateGrade()
 - Kết quả mong muốn: Viết test suite kiểm tra:
   1. Phiên đủ tất cả câu hỏi có điểm số rubric -> tính điểm trung bình chính xác và xếp loại.
   2. Phiên có câu trả lời bị bỏ qua (null score) -> không tính vào mẫu số.
   3. Phiên chỉ có điểm tạm tính (provisional) -> trả về trạng thái chưa xếp loại chính thức.
-- Phạm vi KHÔNG được đụng tới: Chỉ sử dụng node:test và node:assert/strict của Node.js (KHÔNG cài thêm Jest, Vitest, Mocha). Không sửa logic bên trong src/lib/interview-summary.ts trừ khi phát hiện bug test.
-- Kiểm tra lại bằng lệnh: node --test tests/interview-summary.test.mjs
+- Phạm vi KHÔNG được đụng tới: Chỉ sử dụng node:test và node:assert/strict của Node.js (KHÔNG cài thêm Jest, Vitest, Mocha). Không sửa logic bên trong src/features/interview/lib/interview-summary.ts trừ khi phát hiện bug test.
+- Kiểm tra lại bằng lệnh: node --test tests/interview/interview-summary.test.mjs
 ```
 
 ---
@@ -131,7 +131,7 @@ Tôi cần cập nhật API endpoint [Tên đường dẫn API] để hỗ trợ
 ### Ví dụ thật trong dự án:
 ```text
 Tôi cần cập nhật endpoint lưu câu trả lời phỏng vấn để nhận thêm trường thời lượng trả lời (duration_seconds).
-- Files liên quan: src/app/api/interviews/[id]/answers/route.ts, src/lib/supabase/server.ts
+- Files liên quan: src/app/api/interviews/[id]/answers/route.ts, src/shared/supabase/server.ts
 - Hàm/Component: export async function POST(request, { params })
 - Kết quả mong muốn:
   1. Đọc và validate trường duration_seconds từ body (phải là số nguyên >= 0).
@@ -158,10 +158,10 @@ Tôi cần cải tiến giao diện [Tên màn hình/component].
 ### Ví dụ thật trong dự án:
 ```text
 Tôi cần cải tiến giao diện hiển thị cấu trúc PREP/STAR trong bảng đánh giá câu trả lời.
-- Files liên quan: src/components/rubric-details.tsx, src/app/summary/client-page.tsx
+- Files liên quan: src/features/interview/components/rubric-details.tsx, src/features/interview/components/summary-client.tsx
 - Hàm/Component: RubricDetails
 - Kết quả mong muốn: Hiển thị 4 bước cấu trúc (Point, Reason, Example, Point) dạng checklist có biểu tượng tích xanh nếu đạt (present = true), dấu chấm than nếu thiếu, và quote bằng chứng (evidence) trong khung trích dẫn rõ nét bằng Tailwind CSS v4.
-- Phạm vi KHÔNG được đụng tới: Logic parse trong src/lib/interview-rubric.ts, không đổi cấu trúc RubricResult.
+- Phạm vi KHÔNG được đụng tới: Logic parse trong src/features/interview/lib/interview-rubric.ts, không đổi cấu trúc RubricResult.
 - Kiểm tra lại bằng lệnh: npm run typecheck && npm run build -- --webpack
 ```
 

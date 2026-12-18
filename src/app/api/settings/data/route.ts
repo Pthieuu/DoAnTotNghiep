@@ -1,5 +1,5 @@
-import { checkRequest, json } from "@/lib/auth-http";
-import { createClient } from "@/lib/supabase/server";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
+import { createClient } from "@/shared/supabase/server";
 
 export async function DELETE(request: Request) {
   const rejected = checkRequest(request);

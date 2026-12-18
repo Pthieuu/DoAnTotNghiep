@@ -1,7 +1,7 @@
-import { createClient } from "@/lib/supabase/server";
-import { checkRequest, json } from "@/lib/auth-http";
+import { createClient } from "@/shared/supabase/server";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
 
-import { interviewOpening, introductionThanks, needsIntroduction } from "@/lib/interview-opening";
+import { interviewOpening, introductionThanks, needsIntroduction } from "@/features/interview/lib/interview-opening";
 
 type Question = { text: string; focus?: string };
 

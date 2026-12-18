@@ -2,6 +2,14 @@
 
 Minimal Next.js foundation using the App Router, TypeScript, Tailwind CSS, and ESLint.
 
+## Code layout
+
+- `src/app/` contains Next.js pages and API routes. Keep route files here to preserve URLs.
+- `src/features/` groups product code by area: `auth`, `cv`, `cv-checker`, `interview`, `practice`, `dashboard`, `profile`, and `settings`. Each area uses `lib/`, `components/`, or `hooks/` as needed.
+- `src/shared/` contains code used across areas: `ai`, `supabase`, `email`, `layout`, and `ui`.
+- `tests/` mirrors the feature groups; `tests/helpers/` holds shared test fixtures. Run the full suite with `node --test tests/*/*.test.mjs`.
+- `src/proxy.ts`, `public/`, and `supabase/migrations/` retain their framework or deployment locations.
+
 ## Development
 
 Use Node.js 24 LTS and npm.
@@ -62,7 +70,7 @@ Without Supabase configuration, the login page shows setup instructions and prot
 
 ### Chấm điểm theo checklist phỏng vấn (v1.1)
 
-Bộ chấm trong `src/lib/interview-rubric.ts` dựa trên hai tài liệu
+Bộ chấm trong `src/features/interview/lib/interview-rubric.ts` dựa trên hai tài liệu
 `Checklist_cham_diem.xlsx` và `Checklist_luyen_phong_van.docx` (12/10/2026).
 Model trả mức 0–4, bằng chứng và lý do cho C01–C05, có trọng số lần lượt
 30/25/20/15/10. Backend kiểm tra kết quả và tính điểm /100; cột điểm từng câu
@@ -94,7 +102,7 @@ bản, không đánh giá phát âm hoặc hành vi video và không dự đoán
 Kiểm tra logic và mô phỏng bốn nhà cung cấp AI (không gọi API tính phí):
 
 ```sh
-node --test tests/interview-rubric.test.mjs
+node --test tests/interview/interview-rubric.test.mjs
 npm run typecheck
 npm run lint
 ```

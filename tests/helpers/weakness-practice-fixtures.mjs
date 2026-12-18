@@ -15,10 +15,10 @@ export function load(file, dependencies = {}, globals = {}) {
 }
 
 export const plain = value => JSON.parse(JSON.stringify(value));
-export const rubric = load('src/lib/interview-rubric.ts');
-export const cvSchema = load('src/lib/cv-schema.ts');
-export const practice = load('src/lib/weakness-practice.ts', { './interview-rubric': rubric });
-export const sessionQuery = load('src/lib/interview-session-query.ts');
+export const rubric = load('src/features/interview/lib/interview-rubric.ts');
+export const cvSchema = load('src/features/cv/lib/cv-schema.ts');
+export const practice = load('src/features/practice/lib/weakness-practice.ts', { '../../interview/lib/interview-rubric': rubric });
+export const sessionQuery = load('src/features/interview/lib/interview-session-query.ts');
 export const sourceId = '11111111-1111-4111-8111-111111111111';
 export const userId = 'user-1';
 export const question = '経験を教えてください。';
@@ -60,8 +60,8 @@ export function generationInput(overrides = {}) {
 }
 
 export function loadGeneration(generator) {
-  return load('src/lib/weakness-practice-generation.ts', {
-    'server-only': {}, './cv-schema': cvSchema, './interview-rubric': rubric,
-    './weakness-practice': practice, './interview-generation': { generateInterviewQuestions: generator },
+  return load('src/features/practice/lib/weakness-practice-generation.ts', {
+    'server-only': {}, '../../cv/lib/cv-schema': cvSchema, '../../interview/lib/interview-rubric': rubric,
+    './weakness-practice': practice, '../../interview/lib/interview-generation': { generateInterviewQuestions: generator },
   });
 }

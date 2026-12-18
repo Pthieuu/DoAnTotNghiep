@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
-import { getUser } from "@/lib/auth";
-import Icon from "@/components/icon";
+import { getUser } from "@/features/auth/lib/auth";
+import Icon from "@/shared/ui/icon";
 import Image from "next/image";
 
 export default async function Home() {

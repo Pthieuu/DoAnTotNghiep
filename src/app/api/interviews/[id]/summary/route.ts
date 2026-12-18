@@ -1,8 +1,8 @@
-import { createClient } from "@/lib/supabase/server";
-import { checkRequest, json } from "@/lib/auth-http";
-import { generateSummary, type SummaryResult } from "@/lib/interview-summary";
+import { createClient } from "@/shared/supabase/server";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
+import { generateSummary, type SummaryResult } from "@/features/interview/lib/interview-summary";
 
-import { summarizeScores, type RubricResult } from "@/lib/interview-rubric";
+import { summarizeScores, type RubricResult } from "@/features/interview/lib/interview-rubric";
 
 function provisionalAverage(answers: Array<{ score?: number | null; rubric?: RubricResult | null }>): number | null {
   const scores = answers
@@ -19,9 +19,9 @@ function provisionalAverage(answers: Array<{ score?: number | null; rubric?: Rub
   if (!scores.length) return null;
   return Math.round((scores.reduce((sum, s) => sum + s, 0) / scores.length) * 10) / 10;
 }
-import { getWeaknessPracticeSession } from "@/lib/weakness-practice";
-import { calculateWeaknessPracticeProgress, type PracticeProgressAnswer } from "@/lib/weakness-practice-progress";
-import { querySessionWithPractice } from "@/lib/interview-session-query";
+import { getWeaknessPracticeSession } from "@/features/practice/lib/weakness-practice";
+import { calculateWeaknessPracticeProgress, type PracticeProgressAnswer } from "@/features/practice/lib/weakness-practice-progress";
+import { querySessionWithPractice } from "@/features/interview/lib/interview-session-query";
 
 type Question = { text: string; translation: string; focus?: string };
 type AnswerRow = { question_index: number; answer: string; score: number | null; rubric_json: RubricResult | null; feedback: string };

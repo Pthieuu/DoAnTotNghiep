@@ -20,13 +20,11 @@ Aizuchi.AI là ứng dụng web luyện phỏng vấn xin việc tiếng Nhật 
 ## 2. Cấu trúc thư mục quan trọng
 - `src/app/`: Next.js App Router; các trang (dashboard, cv, interview-setup, interview-room, summary, login).
 - `src/app/api/`: Route Handlers (auth, cv processing, interview sessions, answers, live token).
-- `src/components/`: React components (`vrm-avatar.tsx`, `cv-workspace.tsx`, `interview-setup-form.tsx`, `dashboard-shell.tsx`).
-- `src/hooks/`: Custom hooks quản lý audio và live streaming (`useGeminiLiveInterview.ts`, `useSpeechRecognition.ts`).
-- `src/lib/`: Core logic nghiệp vụ (`interview-rubric.ts`, `interview-generation.ts`, `cv-processing.ts`, `interview-summary.ts`).
-- `src/lib/supabase/`: Cấu hình Supabase client phía server và trình xử lý cookie auth (`server.ts`, `config.ts`).
+- `src/features/`: Mã theo nghiệp vụ (`auth`, `cv`, `cv-checker`, `interview`, `practice`, `dashboard`, `profile`, `settings`); mỗi nhóm có `lib/`, `components/` hoặc `hooks/` khi cần.
+- `src/shared/`: Mã dùng chung (`ai`, `supabase`, `email`, `layout`, `ui`).
 - `src/proxy.ts`: Middleware xử lý session cookie và kiểm soát truy cập trang bảo vệ.
 - `supabase/migrations/`: Các file SQL migration cơ sở dữ liệu sắp xếp theo thứ tự timestamp.
-- `tests/`: Automated tests logic chấm điểm rubric (`interview-rubric.test.mjs`).
+- `tests/`: Kiểm thử tự động theo nhóm nghiệp vụ; công cụ dùng chung nằm trong `tests/helpers/`.
 - `public/`: Assets tĩnh, ảnh nền và model 3D (`models/Hiro.vrm`).
 - `docs/`: Tài liệu kiến trúc và hướng dẫn thiết lập (`interview-flow-plan.md`, `supabase-setup.md`).
 
@@ -50,7 +48,7 @@ Aizuchi.AI là ứng dụng web luyện phỏng vấn xin việc tiếng Nhật 
 - Chạy production: `npm start`
 - Typecheck: `npm run typecheck` (`tsc --noEmit`)
 - Lint: `npm run lint` (`eslint .`)
-- Test: `node --test tests/interview-rubric.test.mjs`
+- Test: `node --test tests/interview/interview-rubric.test.mjs`
 
 ## 6. Thư mục & File KHÔNG CẦN ĐỌC (Tiết kiệm token)
 - `node_modules/`, `.next/`, `out/`: Thư viện phụ thuộc và build artifacts sinh tự động.

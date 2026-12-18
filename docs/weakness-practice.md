@@ -35,16 +35,16 @@ Summary Report (/summary?sessionId=...)
 - `src/app/practice/page.tsx`: Trang luyện tập điểm yếu chuyên biệt (`/practice`), bảo vệ với xác thực người dùng.
 - `src/app/practice/loading.tsx`: Giao diện Skeleton Loading tức thì khi điều hướng sang trang luyện tập.
 - `src/app/weakness-practice/page.tsx`: Route alias điều hướng tự động sang `/practice`.
-- `src/components/dashboard-practice.tsx`: Component hiển thị các thẻ gợi ý luyện tập (Recommended Practice), số lượng View All thực tế và nút chọn tiêu chí.
-- `src/components/weakness-practice-panel.tsx`: Panel chọn tiêu chí với checkbox, xử lý loading, error, retry và gọi API tạo phiên.
-- `src/components/weakness-practice-goals.tsx`: Huy hiệu và danh sách mục tiêu tiêu chí trong phòng phỏng vấn.
-- `src/components/weakness-practice-progress.tsx`: Bảng đối chiếu điểm trước/sau của các tiêu chí mục tiêu trong màn hình tổng kết.
+- `src/features/dashboard/components/dashboard-practice.tsx`: Component hiển thị các thẻ gợi ý luyện tập (Recommended Practice), số lượng View All thực tế và nút chọn tiêu chí.
+- `src/features/practice/components/weakness-practice-panel.tsx`: Panel chọn tiêu chí với checkbox, xử lý loading, error, retry và gọi API tạo phiên.
+- `src/features/practice/components/weakness-practice-goals.tsx`: Huy hiệu và danh sách mục tiêu tiêu chí trong phòng phỏng vấn.
+- `src/features/practice/components/weakness-practice-progress.tsx`: Bảng đối chiếu điểm trước/sau của các tiêu chí mục tiêu trong màn hình tổng kết.
 
 ### Nghiệp vụ & Xử lý logic
-- `src/lib/dashboard-practice.ts`: Hàm `loadDashboardPractice` lọc phiên `completed` gần nhất của đúng `user.id`, trích xuất tiêu chí mức 0–2/4 có dẫn chứng hợp lệ.
-- `src/lib/weakness-practice.ts`: Phân tích điểm yếu từ `rubric_json`, gom nhóm các tiêu chí C01–C05.
-- `src/lib/weakness-practice-generation.ts`: Sinh đúng 4 câu hỏi luyện tập dựa trên CV/JD và câu trả lời yếu của phiên nguồn.
-- `src/lib/weakness-practice-progress.ts`: So sánh mức điểm trước và sau giữa phiên nguồn và phiên luyện tập.
+- `src/features/dashboard/lib/dashboard-practice.ts`: Hàm `loadDashboardPractice` lọc phiên `completed` gần nhất của đúng `user.id`, trích xuất tiêu chí mức 0–2/4 có dẫn chứng hợp lệ.
+- `src/features/practice/lib/weakness-practice.ts`: Phân tích điểm yếu từ `rubric_json`, gom nhóm các tiêu chí C01–C05.
+- `src/features/practice/lib/weakness-practice-generation.ts`: Sinh đúng 4 câu hỏi luyện tập dựa trên CV/JD và câu trả lời yếu của phiên nguồn.
+- `src/features/practice/lib/weakness-practice-progress.ts`: So sánh mức điểm trước và sau giữa phiên nguồn và phiên luyện tập.
 
 ### API Handlers
 - `GET /api/interviews/[id]/weaknesses`: Lấy danh sách điểm yếu C01–C05 của phiên nguồn.
@@ -59,7 +59,7 @@ Trước khi chạy phiên luyện tập, đảm bảo đã áp dụng các migr
 ## 5. Bằng chứng kiểm thử (Automated Tests)
 Chạy bộ kiểm thử tự động với lệnh:
 ```bash
-node --test tests/dashboard-practice.test.mjs tests/weakness-practice*.test.mjs tests/practice-page.test.mjs
+node --test tests/dashboard/dashboard-practice.test.mjs tests/practice/weakness-practice*.test.mjs tests/practice/practice-page.test.mjs
 ```
 Kết quả: **100/100 tests passed (100%)**.
 Kiểm tra kiểu dữ liệu:

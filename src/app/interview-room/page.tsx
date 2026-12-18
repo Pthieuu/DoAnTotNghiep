@@ -1,12 +1,12 @@
-import { isFailedGradingRubric, type RubricResult } from "@/lib/interview-rubric";
+import { isFailedGradingRubric, type RubricResult } from "@/features/interview/lib/interview-rubric";
 import { redirect } from "next/navigation";
-import { getUser } from "@/lib/auth";
+import { getUser } from "@/features/auth/lib/auth";
 import type { Metadata } from "next";
-import DashboardShell from "@/components/dashboard-shell";
-import InterviewRoomClient from "./client-page";
-import { createClient } from "@/lib/supabase/server";
-import { getWeaknessPracticeSession, type WeaknessPracticeSession } from "@/lib/weakness-practice";
-import { querySessionWithPractice } from "@/lib/interview-session-query";
+import DashboardShell from "@/shared/layout/dashboard-shell";
+import InterviewRoomClient from "../../features/interview/components/interview-room-client";
+import { createClient } from "@/shared/supabase/server";
+import { getWeaknessPracticeSession, type WeaknessPracticeSession } from "@/features/practice/lib/weakness-practice";
+import { querySessionWithPractice } from "@/features/interview/lib/interview-session-query";
 
 export const dynamic = "force-dynamic";
 
@@ -15,7 +15,7 @@ export const metadata: Metadata = {
   description: "AI Japanese Interview Practice.",
 };
 
-import { interviewOpening, needsIntroduction } from "@/lib/interview-opening";
+import { interviewOpening, needsIntroduction } from "@/features/interview/lib/interview-opening";
 
 type StoredQuestion = { text: string; translation: string; focus?: string };
 type StoredTurn = { question: StoredQuestion; answer: string; score?: number | null; feedback?: string; rubric?: RubricResult | null };

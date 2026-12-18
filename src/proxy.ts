@@ -1,6 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
-import { authCookieOptions, supabaseConfig } from "@/lib/supabase/config";
+import { authCookieOptions, supabaseConfig } from "@/shared/supabase/config";
 
 export async function proxy(request: NextRequest) {
   const config = supabaseConfig();

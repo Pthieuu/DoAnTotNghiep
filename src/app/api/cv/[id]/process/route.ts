@@ -1,7 +1,7 @@
-import { createClient } from "@/lib/supabase/server";
-import { checkRequest, json } from "@/lib/auth-http";
-import { analysisNotes } from "@/lib/cv-schema";
-import { processCv } from "@/lib/cv-processing";
+import { createClient } from "@/shared/supabase/server";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
+import { analysisNotes } from "@/features/cv/lib/cv-schema";
+import { processCv } from "@/features/cv/lib/cv-processing";
 
 export const maxDuration = 180;
 
