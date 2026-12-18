@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+export type SpeechAudioMetrics = { volume: number; low: number; mid: number; high: number };
+
 type LiveState = "idle" | "connecting" | "listening" | "speaking" | "error";
 type GeminiLiveServerMessage = {
   setupComplete?: unknown;
@@ -76,6 +78,8 @@ export function useGeminiLiveInterview(sessionId: string | undefined, questionIn
   const generationRef = useRef(0);
   const tokenAbortRef = useRef<AbortController | null>(null);
   const playbackRef = useRef(new Set<AudioBufferSourceNode>());
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const freqDataRef = useRef<Uint8Array<ArrayBuffer> | null>(null);
 
   const clearPlayback = useCallback(() => {
     for (const source of playbackRef.current) {
@@ -111,6 +115,9 @@ export function useGeminiLiveInterview(sessionId: string | undefined, questionIn
     streamRef.current = null;
     socketRef.current = null;
     contextRef.current = null;
+    analyserRef.current?.disconnect();
+    analyserRef.current = null;
+    freqDataRef.current = null;
     setState("idle");
     setCurrentInterviewerText("");
     setClarificationMode(false);
@@ -160,6 +167,15 @@ export function useGeminiLiveInterview(sessionId: string | undefined, questionIn
       contextRef.current = audioContext;
       await audioContext.resume();
       if (!isCurrent()) return;
+      let analyser: AnalyserNode | null = null;
+      if (typeof audioContext.createAnalyser === "function") {
+        analyser = audioContext.createAnalyser();
+        analyser.fftSize = 256;
+        analyser.smoothingTimeConstant = 0.45;
+        analyser.connect(audioContext.destination);
+        analyserRef.current = analyser;
+        freqDataRef.current = new Uint8Array(analyser.frequencyBinCount);
+      }
       const socket = new WebSocket(`wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContentConstrained?access_token=${encodeURIComponent(tokenData.token)}`);
       socket.binaryType = "arraybuffer";
       socketRef.current = socket;
@@ -261,7 +277,7 @@ export function useGeminiLiveInterview(sessionId: string | undefined, questionIn
           buffer.copyToChannel(samples, 0);
           const source = audioContext.createBufferSource();
           source.buffer = buffer;
-          source.connect(audioContext.destination);
+          source.connect(analyserRef.current ?? audioContext.destination);
           const startAt = Math.max(audioContext.currentTime, nextPlayTimeRef.current);
           playbackRef.current.add(source);
           source.start(startAt);
@@ -316,7 +332,30 @@ export function useGeminiLiveInterview(sessionId: string | undefined, questionIn
     }
   }, [questionText, clearPlayback, start, setClarificationMode]);
 
+  const getSpeechMetrics = useCallback((): SpeechAudioMetrics => {
+    const analyser = analyserRef.current;
+    const data = freqDataRef.current;
+    if (!analyser || !data || playbackRef.current.size === 0) {
+      return { volume: 0, low: 0, mid: 0, high: 0 };
+    }
+    analyser.getByteFrequencyData(data);
+    const binHz = (analyser.context?.sampleRate || 48000) / analyser.fftSize;
+    const avgBand = (minHz: number, maxHz: number) => {
+      const start = Math.max(1, Math.floor(minHz / binHz));
+      const end = Math.min(data.length - 1, Math.ceil(maxHz / binHz));
+      if (end < start) return 0;
+      let sum = 0;
+      for (let i = start; i <= end; i++) sum += data[i];
+      return sum / ((end - start + 1) * 255);
+    };
+    const low = avgBand(100, 450);
+    const mid = avgBand(450, 1600);
+    const high = avgBand(1600, 4200);
+    const volume = Math.min(1, low * 0.45 + mid * 0.4 + high * 0.15);
+    return { volume, low, mid, high };
+  }, []);
+
   useEffect(() => stop, [sessionId, questionIndex, questionText, stop]);
 
-  return { state, candidateTranscript, interviewerTranscript, currentInterviewerText, error, start, stop, clarifying, setClarificationMode, repeatQuestion };
+  return { state, candidateTranscript, interviewerTranscript, currentInterviewerText, error, start, stop, clarifying, setClarificationMode, repeatQuestion, getSpeechMetrics };
 }

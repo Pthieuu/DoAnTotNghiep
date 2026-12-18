@@ -11,8 +11,7 @@ import styles from "./dashboard-sidebar.module.css";
 type NavItem = {
   label: string;
   icon: IconName;
-  anchor?: string;
-  action?: string;
+  anchor: string;
   section: string;
   badge?: string;
   badgeType?: "ai" | "new" | "dot";
@@ -103,49 +102,6 @@ const navigation: NavItem[] = [
   },
 ];
 
-const previews: Record<string, { title: string; description: string }> = {
-  "interview-room": {
-    title: "Interview Preview",
-    description:
-      "Practice for a Web Engineer role at Rakuten with 6 questions in about 20 minutes. Your interviewer is Tanaka, Tech Lead. This is a demo; AI, camera, and microphone features are not connected.",
-  },
-  "practice-weaknesses": {
-    title: "Practice Preview",
-    description:
-      "Sample drills cover keigo (Japanese honorific language), particles, and structured answers using PREP. Voice practice is not connected in this demo.",
-  },
-  "my-cv": {
-    title: "CV Preview",
-    description:
-      "Example CV experience: Laravel, Next.js, REST API design, and teamwork. Uploading and saving a CV are not available in this demo.",
-  },
-  "job-description": {
-    title: "Target Job · Rakuten Symphony",
-    description:
-      "Cloud Platform & Web Application Engineer. Sample requirements: PHP/Laravel or Go/Java, RDBMS, REST APIs, and business Japanese at N2 or above. Illustrative match score: 88%.",
-  },
-  "interview-history": {
-    title: "AI Report · Demo",
-    description:
-      "Sample feedback: Your technical explanations are well structured. Keep practicing keigo, particles, and questions for the interviewer. All dashboard scores are illustrative.",
-  },
-  "progress-analytics": {
-    title: "Learning Progress",
-    description:
-      "Your sample score increased from 62 to 82 over 5 practice sessions. Strengths: technical explanations and motivation. Next focus: communication and questions for the interviewer.",
-  },
-  settings: {
-    title: "Workspace Settings",
-    description:
-      "Sample career target: Target: Backend & Full-Stack roles at Japanese companies. Settings changes are not saved in this demo.",
-  },
-  notifications: {
-    title: "Notifications",
-    description:
-      "Sample schedule: 6 days until your Rakuten interview. Today’s suggestion: spend 5 minutes reviewing particles and preparing questions for the interviewer.",
-  },
-};
-
 export default function DashboardShell({
   children,
   user,
@@ -159,29 +115,26 @@ export default function DashboardShell({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const [pendingAnchor, setPendingAnchor] = useState<string | null>(null);
+  const [pendingNav, setPendingNav] = useState<{ anchor: string; fromPath: string } | null>(null);
+  const pendingAnchor = pendingNav && pendingNav.fromPath === pathname ? pendingNav.anchor : null;
   const [signingOut, setSigningOut] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
   const menuToggle = useRef<HTMLButtonElement>(null);
   const mobileClose = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    setPendingAnchor(null);
-  }, [pathname]);
-
-  useEffect(() => {
     if (!pendingAnchor) return;
     const timeout = setTimeout(() => {
-      setPendingAnchor(null);
+      setPendingNav(null);
     }, 8000);
     return () => clearTimeout(timeout);
   }, [pendingAnchor]);
 
   useEffect(() => {
-    const handleNavigationEvent = () => setPendingAnchor(null);
+    const handleNavigationEvent = () => setPendingNav(null);
     window.addEventListener("popstate", handleNavigationEvent);
     window.addEventListener("hashchange", handleNavigationEvent);
     return () => {
@@ -205,8 +158,8 @@ export default function DashboardShell({
   }
 
   useEffect(() => {
-    if (preview) dialog.current?.showModal();
-  }, [preview]);
+    if (notificationsOpen) dialog.current?.showModal();
+  }, [notificationsOpen]);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -260,16 +213,7 @@ export default function DashboardShell({
   });
 
   return (
-    <div
-      className="dashboard min-h-screen bg-surface text-body-md"
-      onClick={(event) => {
-        const action = (event.target as HTMLElement).closest<HTMLElement>("[data-mock]")?.dataset.mock;
-        if (action) {
-          setPreview(action);
-          setMenuOpen(false);
-        }
-      }}
-    >
+    <div className="dashboard min-h-screen bg-surface text-body-md">
       <a
         href="#dashboard-content"
         className="sr-only fixed top-2 left-2 z-[70] rounded bg-white p-3 shadow-md focus:not-sr-only"
@@ -337,7 +281,7 @@ export default function DashboardShell({
                   Active
                 </span>
               </div>
-              <p className="truncate text-[11px] text-slate-500">Tokyo · JLPT N2 Prep</p>
+              <p className="truncate text-[11px] text-slate-500">AI Interview Workspace</p>
             </div>
           </div>
         </div>
@@ -405,37 +349,22 @@ export default function DashboardShell({
                   </>
                 );
 
-                if (item.anchor) {
-                  return (
-                    <Link
-                      key={item.label}
-                      href={item.anchor}
-                      aria-current={isActive ? "page" : undefined}
-                      onClick={() => {
-                        if (item.anchor) {
-                          const targetPath = item.anchor.split(/[?#]/)[0];
-                          if (targetPath && targetPath !== pathname) {
-                            setPendingAnchor(item.anchor);
-                          }
-                        }
-                        setMenuOpen(false);
-                      }}
-                      className={itemClass}
-                    >
-                      {content}
-                    </Link>
-                  );
-                }
-
                 return (
-                  <button
+                  <Link
                     key={item.label}
-                    type="button"
-                    data-mock={item.action}
+                    href={item.anchor}
+                    aria-current={isActive ? "page" : undefined}
+                    onClick={() => {
+                      const targetPath = item.anchor.split(/[?#]/)[0];
+                      if (targetPath && targetPath !== pathname) {
+                        setPendingNav({ anchor: item.anchor, fromPath: pathname });
+                      }
+                      setMenuOpen(false);
+                    }}
                     className={itemClass}
                   >
                     {content}
-                  </button>
+                  </Link>
                 );
               })}
             </div>
@@ -521,9 +450,6 @@ export default function DashboardShell({
                 <Icon name="chevron_right" className="text-[14px] text-slate-400" />
                 <span className="font-semibold text-primary">{activePage}</span>
               </div>
-              <span className="hidden rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-medium text-slate-600 2xl:inline">
-                Target: Web Developer · Rakuten / LINE Yahoo! / Mercari
-              </span>
             </div>
             <div className="flex items-center gap-2 sm:gap-3">
               <Link
@@ -536,40 +462,33 @@ export default function DashboardShell({
               </Link>
               <button
                 type="button"
-                data-mock="notifications"
                 aria-label="Notifications"
+                onClick={() => setNotificationsOpen(true)}
                 className="relative flex size-9 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-800 transition-colors"
               >
                 <Icon name="notifications" className="text-[20px]" />
-                <span className="absolute top-2 right-2 size-2 rounded-full bg-error ring-2 ring-white" />
               </button>
             </div>
           </header>
         )}
         <main id="dashboard-content" className={hideSidebar ? "w-full p-2 sm:p-4" : "mx-auto max-w-[1800px] px-4 py-6 sm:px-6"}>
-          {!hideSidebar && (
-            <div className="mb-4 flex items-center gap-2 text-[11px] text-on-surface-variant">
-              <span className="size-1.5 rounded-full bg-secondary" />
-              Signed in · Interview data is illustrative
-            </div>
-          )}
           {children}
         </main>
       </div>
 
-      {/* Preview Dialog */}
+      {/* Notifications Dialog */}
       <dialog
         ref={dialog}
-        onClose={() => setPreview(null)}
+        onClose={() => setNotificationsOpen(false)}
         onClick={(event) => {
           if (event.target === event.currentTarget) dialog.current?.close();
         }}
-        aria-labelledby="preview-title"
+        aria-labelledby="notifications-title"
         className="fixed inset-0 m-auto w-[calc(100%-2rem)] max-w-lg rounded-xl bg-white p-6 text-on-surface shadow-xl backdrop:bg-primary/50"
       >
         <div className="flex items-start justify-between gap-4">
-          <h2 id="preview-title" className="text-lg font-semibold text-primary">
-            {preview && previews[preview]?.title}
+          <h2 id="notifications-title" className="text-lg font-semibold text-primary">
+            Notifications
           </h2>
           <button
             type="button"
@@ -581,18 +500,24 @@ export default function DashboardShell({
           </button>
         </div>
         <p className="mt-3 text-sm leading-7 text-on-surface-variant">
-          {preview && previews[preview]?.description}
+          You&apos;re all caught up. Manage your email practice reminders and interview preferences in Settings.
         </p>
-        {preview === "settings" && (
-          <p className="mt-3 text-sm">
-            Signed in as {userDisplayName} · {user?.email || "Candidate"}
-          </p>
-        )}
-        <form method="dialog" className="mt-6 flex justify-end">
-          <button className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-container transition-colors">
-            Got It
+        <div className="mt-6 flex items-center justify-end gap-3">
+          <Link
+            href="/settings"
+            onClick={() => dialog.current?.close()}
+            className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-semibold text-primary hover:bg-slate-50 transition-colors"
+          >
+            Notification Settings
+          </Link>
+          <button
+            type="button"
+            onClick={() => dialog.current?.close()}
+            className="rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-white hover:bg-primary-container transition-colors"
+          >
+            Close
           </button>
-        </form>
+        </div>
       </dialog>
     </div>
   );

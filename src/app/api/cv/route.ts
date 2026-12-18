@@ -4,7 +4,12 @@ import { emptyCv, validateCv } from "@/features/cv/lib/cv-schema";
 import { getAiConfig } from "@/shared/ai/ai-config";
 
 function aiConfigured() {
-  return Boolean(getAiConfig().geminiApiKey);
+  const aiConfig = getAiConfig();
+  const provider = aiConfig.provider as string;
+  if (provider === "ollama") return true;
+  if (provider === "openai") return Boolean(process.env.OPENAI_API_KEY);
+  if (provider === "groq") return Boolean(aiConfig.groqApiKey || process.env.GROQ_API_KEY);
+  return Boolean(aiConfig.geminiApiKey);
 }
 
 function storageErrorMessage(error: { message?: string; statusCode?: string; name?: string }) {
