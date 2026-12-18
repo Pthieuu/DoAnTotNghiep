@@ -2,7 +2,7 @@
 
 ## Initial implementation state
 
-- CV upload, extraction, editing, and confirmation are implemented in `src/components/cv-workspace.tsx` and `/api/cv`.
+- CV upload, extraction, editing, and confirmation are implemented in `src/features/cv/components/cv-workspace.tsx` and `/api/cv`.
 - A confirmed CV stores structured data in `candidate_cvs.confirmed_data`.
 - `interview_sessions` already exists, but currently stores only title, company, level, score, status, and timestamps.
 - Before Step 4, Interview Room showed a sample question and cycled AI states on a timer. Step 4 connects it to persisted session data.

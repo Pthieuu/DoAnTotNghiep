@@ -1,6 +1,6 @@
 import { createClient as createAdminClient } from "@supabase/supabase-js";
-import { checkRequest, json } from "@/lib/auth-http";
-import { getSmtpConfig, sendPasswordResetOtpEmail } from "@/lib/email";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
+import { getSmtpConfig, sendPasswordResetOtpEmail } from "@/shared/email/email";
 
 export async function POST(request: Request) {
   const failure = checkRequest(request);

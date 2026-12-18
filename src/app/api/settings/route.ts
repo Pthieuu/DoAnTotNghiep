@@ -1,5 +1,5 @@
-import { checkRequest, json } from "@/lib/auth-http";
-import { getUserSettings, updateUserSettings, UserSettingsError } from "@/lib/user-settings-server";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
+import { getUserSettings, updateUserSettings, UserSettingsError } from "@/features/settings/lib/user-settings-server";
 
 function failure(error: unknown) {
   return error instanceof UserSettingsError

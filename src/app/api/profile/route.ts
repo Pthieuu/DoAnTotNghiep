@@ -1,6 +1,6 @@
-import { createClient } from "@/lib/supabase/server";
-import { checkRequest, json } from "@/lib/auth-http";
-import { supabaseConfig } from "@/lib/supabase/config";
+import { createClient } from "@/shared/supabase/server";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
+import { supabaseConfig } from "@/shared/supabase/config";
 
 const levels = new Set(["N5", "N4", "N3", "N2", "N1"]);
 const statuses = new Set(["student", "working"]);

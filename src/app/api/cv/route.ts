@@ -1,7 +1,7 @@
-import { createClient } from "@/lib/supabase/server";
-import { checkRequest, json } from "@/lib/auth-http";
-import { emptyCv, validateCv } from "@/lib/cv-schema";
-import { getAiConfig } from "@/lib/ai-config";
+import { createClient } from "@/shared/supabase/server";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
+import { emptyCv, validateCv } from "@/features/cv/lib/cv-schema";
+import { getAiConfig } from "@/shared/ai/ai-config";
 
 function aiConfigured() {
   const aiConfig = getAiConfig();

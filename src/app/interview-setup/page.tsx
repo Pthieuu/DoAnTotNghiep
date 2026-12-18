@@ -1,9 +1,9 @@
 import { redirect } from "next/navigation";
 import type { Metadata } from "next";
-import DashboardShell from "@/components/dashboard-shell";
-import InterviewSetupForm from "@/components/interview-setup-form";
-import { getUser } from "@/lib/auth";
-import { createClient } from "@/lib/supabase/server";
+import DashboardShell from "@/shared/layout/dashboard-shell";
+import InterviewSetupForm from "@/features/interview/components/interview-setup-form";
+import { getUser } from "@/features/auth/lib/auth";
+import { createClient } from "@/shared/supabase/server";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {

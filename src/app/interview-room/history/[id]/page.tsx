@@ -1,13 +1,13 @@
 import { redirect } from "next/navigation";
-import { getUser } from "@/lib/auth";
+import { getUser } from "@/features/auth/lib/auth";
 import type { Metadata } from "next";
-import DashboardShell from "@/components/dashboard-shell";
-import { createClient } from "@/lib/supabase/server";
-import Icon from "@/components/icon";
+import DashboardShell from "@/shared/layout/dashboard-shell";
+import { createClient } from "@/shared/supabase/server";
+import Icon from "@/shared/ui/icon";
 import Link from "next/link";
-import RubricDetails from "@/components/rubric-details";
-import { isFailedGradingRubric, type RubricResult } from "@/lib/interview-rubric";
-import RegradeButton from "./regrade-button";
+import RubricDetails from "@/features/interview/components/rubric-details";
+import { isFailedGradingRubric, type RubricResult } from "@/features/interview/lib/interview-rubric";
+import RegradeButton from "../../../../features/interview/components/regrade-button";
 
 export const dynamic = "force-dynamic";
 

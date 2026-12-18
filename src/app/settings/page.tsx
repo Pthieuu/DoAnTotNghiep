@@ -1,9 +1,9 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Settings2 } from "lucide-react";
-import { getUser } from "@/lib/auth";
-import DashboardShell from "@/components/dashboard-shell";
-import SettingsTabs from "@/components/settings/settings-tabs";
+import { getUser } from "@/features/auth/lib/auth";
+import DashboardShell from "@/shared/layout/dashboard-shell";
+import SettingsTabs from "@/features/settings/components/settings-tabs";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = {
