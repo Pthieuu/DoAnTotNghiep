@@ -31,6 +31,17 @@ function normalize(value: string) {
   return value.normalize("NFKC").replace(/\s+/g, " ").trim().toLocaleLowerCase();
 }
 
+// PDF text breaks Japanese sentences mid-word, so quotes are compared without any whitespace.
+function normalizeEvidence(value: string) {
+  return normalize(value).replace(/\s+/g, "");
+}
+
+// Vietnamese questions may quote a Japanese term, so look at the share of Japanese characters.
+function isMostlyJapanese(value: string) {
+  const letters = value.replace(/[\s\p{P}]/gu, "");
+  return (letters.match(/[\u3040-\u30ff\u4e00-\u9fff]/g) ?? []).length > letters.length * 0.3;
+}
+
 function getCvText(value: unknown): string[] {
   if (typeof value === "string") return [value];
   if (Array.isArray(value)) return value.flatMap(getCvText);
@@ -38,11 +49,11 @@ function getCvText(value: unknown): string[] {
   return [];
 }
 
-function validateQuestionList(value: unknown, count: number, cv: CvData): { valid: boolean; issue?: string; questionNumber?: number } {
+function validateQuestionList(value: unknown, count: number, cv: CvData, language?: string): { valid: boolean; issue?: string; questionNumber?: number } {
   if (!value || typeof value !== "object" || !Array.isArray((value as { questions?: unknown }).questions)) return { valid: false, issue: "AI trả về dữ liệu không đúng cấu trúc." };
   const questions = (value as { questions: unknown[] }).questions;
   if (questions.length !== count) return { valid: false, issue: `AI trả ${questions.length} câu, cần ${count} câu.` };
-  const cvText = getCvText(cv).map(normalize);
+  const cvText = getCvText(cv).map(normalizeEvidence);
   const seen = new Set<string>();
   for (const [index, item] of questions.entries()) {
     const questionNumber = index + 1;
@@ -53,6 +64,10 @@ function validateQuestionList(value: unknown, count: number, cv: CvData): { vali
     if (q.cvEvidence !== null && typeof q.cvEvidence !== "string") return { valid: false, issue: "Dẫn chứng CV phải là văn bản hoặc null.", questionNumber };
 
     const text = q.text as string;
+    // Swapped text/translation is repaired after validation; both in one wrong language is not.
+    if (language && [text, q.translation as string].every((value) => isMostlyJapanese(value) !== (language === "ja"))) {
+      return { valid: false, issue: `Câu hỏi phải viết bằng ${language === "ja" ? "tiếng Nhật" : "tiếng Việt"}.`, questionNumber };
+    }
     const normalizedText = normalize(text);
     if (seen.has(normalizedText)) return { valid: false, issue: "Câu hỏi bị trùng.", questionNumber };
     seen.add(normalizedText);
@@ -63,7 +78,7 @@ function validateQuestionList(value: unknown, count: number, cv: CvData): { vali
 
     // Specific claims about work the candidate already did need a verifiable CV quote.
     if (q.cvEvidence !== null) {
-      const evidence = normalize(q.cvEvidence as string);
+      const evidence = normalizeEvidence(q.cvEvidence as string);
       if (evidence.length < 2 || !cvText.some((entry) => entry.includes(evidence))) return { valid: false, issue: "Dẫn chứng không trùng với nội dung CV đã xác nhận.", questionNumber };
     } else if (/(?:あなたが|あなたの).{0,30}(?:開発した|実装した|担当した|利用した)|(?:具体的なプロジェクト|プロジェクトにおいて|開発において|実装にあたり|実装に際し|担当した|開発した経験|実装した経験|使用した経験|利用した経験|your (?:project|experience) with|in your project|N[1-5].{0,8}(?:に達|を取得|に合格|までに))/i.test(text) && !/(経験があれば|経験がない場合|もし.{0,12}(?:経験|使った)|どのように学び|挑戦するとしたら)/.test(text)) {
       return { valid: false, issue: "質問がCVで確認できない過去の経験を前提にしています。", questionNumber };
@@ -219,11 +234,15 @@ export async function generateInterviewQuestions(input: {
   }
   let result: unknown;
   try { result = JSON.parse(text || ""); } catch { throw new Error("AI trả về danh sách câu hỏi không đọc được. Hãy thử lại."); }
-  const validation = validateQuestionList(result, input.count, input.cv);
+  const validation = validateQuestionList(result, input.count, input.cv, input.interviewLanguage);
   if (!validation.valid) {
     const issue = `${validation.issue}${validation.questionNumber ? ` (câu ${validation.questionNumber})` : ""}`;
     if (!input.attempt) return generateInterviewQuestions({ ...input, attempt: 1, correction: issue });
     throw new Error(`AI chưa tạo được bộ câu hỏi hợp lệ sau khi thử lại: ${issue} Hãy thử lại hoặc giảm số câu hỏi.`);
   }
-  return (result as { questions: InterviewQuestion[] }).questions;
+  // The model occasionally puts the interview-language question in `translation`.
+  return (result as { questions: InterviewQuestion[] }).questions.map((question) =>
+    input.interviewLanguage && isMostlyJapanese(question.text) !== (input.interviewLanguage === "ja")
+      ? { ...question, text: question.translation, translation: question.text }
+      : question);
 }
