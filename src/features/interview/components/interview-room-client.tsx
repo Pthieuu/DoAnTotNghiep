@@ -11,7 +11,7 @@ import type { RubricResult } from "@/features/interview/lib/interview-rubric";
 import type { WeaknessPracticeSession } from "@/features/practice/lib/weakness-practice";
 import WeaknessPracticeGoals from "@/features/practice/components/weakness-practice-goals";
 
-type AIState = "idle" | "speaking" | "listening" | "thinking";
+type AIState = "idle" | "connecting" | "speaking" | "listening" | "thinking";
 
 type StoredQuestion = { text: string; translation: string; focus?: string };
 
@@ -124,6 +124,8 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
   const [showExitModal, setShowExitModal] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
   const [finishError, setFinishError] = useState("");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [isDiscarding, setIsDiscarding] = useState(false);
   const finishingRef = useRef(false);
   const hasAutoStartedRef = useRef<number | null>(null);
   const autoSubmitTriggeredRef = useRef(false);
@@ -154,6 +156,7 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
   const handleExitClick = useCallback(() => {
     live.stop();
     setFinishError("");
+    setConfirmDiscard(false);
     setShowExitModal(true);
   }, [live]);
 
@@ -178,9 +181,11 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
     ? "thinking"
     : live.state === "speaking"
       ? "speaking"
-      : live.state === "listening" || live.state === "connecting"
-        ? "listening"
-        : "idle";
+      : live.state === "connecting"
+        ? "connecting"
+        : live.state === "listening"
+          ? "listening"
+          : "idle";
 
   // 1. Auto-read question on start or when advancing to next question
   useEffect(() => {
@@ -283,6 +288,26 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
     } catch (error) {
       setFinishError(error instanceof Error ? error.message : "Could not finish the interview session.");
       setIsFinishing(false);
+      finishingRef.current = false;
+    }
+  }
+
+  async function discardSession() {
+    if (!session || finishingRef.current || isSubmittingRef.current || isSubmitting) return;
+    finishingRef.current = true;
+    setIsFinishing(true);
+    setIsDiscarding(true);
+    setFinishError("");
+    live.stop();
+    try {
+      const response = await fetch(`/api/interviews/${session.id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok || data.deleted !== true) throw new Error(data.error || "Could not discard the interview session.");
+      router.push("/dashboard");
+    } catch (error) {
+      setFinishError(error instanceof Error ? error.message : "Could not discard the interview session.");
+      setIsFinishing(false);
+      setIsDiscarding(false);
       finishingRef.current = false;
     }
   }
@@ -391,6 +416,7 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
               void live.start();
             }}
             getSpeechMetrics={live.getSpeechMetrics}
+            greetOnReady={Boolean(session.opening)}
           >
             {/* If in PiP mode, CandidateTile floats inside AIInterviewer */}
             {isPip && (
@@ -742,9 +768,26 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
                   className="w-full py-2.5 px-4 rounded-xl border border-surface-container hover:bg-surface-container text-primary font-semibold transition-colors flex items-center justify-center gap-2"
                 >
                   <Icon name="assessment" />
-                  <span>{isFinishing ? "Ending session..." : "End Early & View Results"}</span>
+                  <span>{isFinishing && !isDiscarding ? "Ending session..." : "End Early & View Results"}</span>
                 </button>
               )}
+
+              {confirmDiscard && (
+                <p role="alert" className="rounded-lg bg-error-container p-3 text-xs text-on-error-container">
+                  This permanently deletes this interview session{session.turns.length > 0 ? ` and its ${session.turns.length} saved answer(s)` : ""}. It cannot be undone.
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => confirmDiscard ? void discardSession() : setConfirmDiscard(true)}
+                disabled={isFinishing || isSubmitting}
+                className={`w-full py-2.5 px-4 rounded-xl border font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-50 ${
+                  confirmDiscard ? "border-rose-600 bg-rose-600 text-white hover:bg-rose-700" : "border-rose-200 text-rose-700 hover:bg-rose-50"
+                }`}
+              >
+                <Icon name="logout" />
+                <span>{isDiscarding ? "Deleting session..." : confirmDiscard ? "Yes, Delete & Exit" : "Exit Without Saving"}</span>
+              </button>
 
               <button
                 type="button"
@@ -862,6 +905,7 @@ function AIInterviewer({
   isCompleted,
   onStartSpeech,
   getSpeechMetrics,
+  greetOnReady,
   children,
 }: {
   aiState: AIState;
@@ -869,6 +913,7 @@ function AIInterviewer({
   isCompleted: boolean;
   onStartSpeech?: () => void;
   getSpeechMetrics?: () => { volume: number; low: number; mid: number; high: number };
+  greetOnReady?: boolean;
   children?: React.ReactNode;
 }) {
   return (
@@ -896,8 +941,9 @@ function AIInterviewer({
       {/* 3D Avatar Center */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
         <VrmAvatar
-          state={aiState === "idle" ? "idle" : aiState}
+          state={aiState === "connecting" ? "idle" : aiState}
           getSpeechMetrics={getSpeechMetrics}
+          greetOnReady={greetOnReady}
           className="h-full w-full min-h-0 rounded-none"
         />
       </div>
@@ -920,6 +966,7 @@ function AIStatus({ aiState }: { aiState: AIState }) {
   const isSpeaking = aiState === "speaking";
   const isListening = aiState === "listening";
   const isThinking = aiState === "thinking";
+  const isConnecting = aiState === "connecting";
 
   return (
     <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/85 backdrop-blur-md text-white border border-white/20 shadow-sm transition-all duration-300">
@@ -931,6 +978,7 @@ function AIStatus({ aiState }: { aiState: AIState }) {
           className={`relative inline-flex rounded-full size-2 transition-colors ${
             isSpeaking ? "bg-[#a4f2e5]" :
             isThinking ? "bg-[#f2caa4]" :
+            isConnecting ? "bg-amber-300 animate-pulse" :
             isListening ? "bg-[#ffdad6]" :
             "bg-[#a4cbff]"
           }`}
@@ -943,6 +991,8 @@ function AIStatus({ aiState }: { aiState: AIState }) {
             ? "AI Listening..."
             : isThinking
             ? "AI Thinking..."
+            : isConnecting
+            ? "Đang kết nối..."
             : "AI Ready"}
       </span>
       {isSpeaking && (

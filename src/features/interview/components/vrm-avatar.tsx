@@ -27,6 +27,8 @@ type Props = {
   horizontalOffset?: number;
   modelUrl?: string;
   getSpeechMetrics?: () => SpeechMetrics;
+  /** Wave hello once, as soon as the model is visible. */
+  greetOnReady?: boolean;
 };
 
 const VISEMES = ["aa", "ih", "ou", "ee", "oh"] as const satisfies readonly VRMExpressionPresetName[];
@@ -207,6 +209,30 @@ function computePresentingArmPose(
   return { shZ, uaX, uaY, uaZ, laX, laY, laZ, haX, haY, haZ, fingerOpen };
 }
 
+const WAVE_DURATION = 3.4;
+
+/** Blend the right arm into a raised, palm-forward wave; weight eases in and out. */
+function applyWave(pose: ArmPoseAngles, waveTime: number, weight: number): ArmPoseAngles {
+  const swing = Math.sin(waveTime * 9);
+  const wave: ArmPoseAngles = {
+    shZ: 0.04,
+    uaX: 0, uaY: -0.25, uaZ: -0.85,
+    laX: 0, laY: 0, laZ: 2.2 + swing * 0.3,
+    haX: -1.45, haY: 0, haZ: 0,
+    fingerOpen: 1,
+  };
+  const blended = { ...pose };
+  for (const key of Object.keys(wave) as (keyof ArmPoseAngles)[]) {
+    blended[key] = THREE.MathUtils.lerp(pose[key], wave[key], weight);
+  }
+  return blended;
+}
+
+function waveWeightAt(waveTime: number): number {
+  if (waveTime < 0 || waveTime >= WAVE_DURATION) return 0;
+  return THREE.MathUtils.smoothstep(waveTime, 0, 0.6) * (1 - THREE.MathUtils.smoothstep(waveTime, WAVE_DURATION - 0.8, WAVE_DURATION));
+}
+
 export default function VrmAvatar({
   state,
   className,
@@ -214,16 +240,19 @@ export default function VrmAvatar({
   horizontalOffset = 0,
   modelUrl = "/models/Hiro.vrm",
   getSpeechMetrics,
+  greetOnReady = false,
 }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const stateRef = useRef(state);
   const onReadyRef = useRef(onReady);
   const speechMetricsRef = useRef(getSpeechMetrics);
+  const greetRef = useRef(greetOnReady);
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState("");
 
   useEffect(() => { stateRef.current = state; }, [state]);
   useEffect(() => { onReadyRef.current = onReady; }, [onReady]);
+  useEffect(() => { greetRef.current = greetOnReady; }, [greetOnReady]);
   useEffect(() => { speechMetricsRef.current = getSpeechMetrics; }, [getSpeechMetrics]);
 
   useEffect(() => {
@@ -365,8 +394,10 @@ export default function VrmAvatar({
         speakWeight: number,
         listenWeight: number,
         thinkWeight: number,
-        voiceEnergy: number
+        voiceEnergy: number,
+        waveTime = -1
       ) => {
+        const waveWeight = waveWeightAt(waveTime);
         const breath = Math.sin(time * 1.35);
         const talkWave = Math.sin(gestureTime * 1.9) * 0.65 + Math.sin(gestureTime * 3.1) * 0.35;
         const rightBaseLead = THREE.MathUtils.clamp(0.5 + 0.5 * Math.sin(gestureTime * 0.44 + 0.35), 0, 1);
@@ -395,13 +426,13 @@ export default function VrmAvatar({
           Math.sin(time * 0.55) * 0.020 +
           speakWeight * (talkWave * 0.030 - leadTurn * 0.032) +
           thinkWeight * 0.08;
-        const headRoll = listenWeight * 0.032 + Math.sin(time * 0.7) * 0.014;
+        const headRoll = waveWeight * 0.06 + listenWeight * 0.032 + Math.sin(time * 0.7) * 0.014;
         poseBone("neck", headPitch * 0.35, headYaw * 0.35, headRoll * 0.35);
         poseBone("head", headPitch * 0.65, headYaw * 0.65, headRoll * 0.65);
 
         // Presenter arms, open palms, and soft finger posture across poised/speaking/thinking states.
         const applyArm = (side: ArmSide, lead: number) => {
-          const angles = computePresentingArmPose(
+          let angles = computePresentingArmPose(
             side,
             breath,
             gestureTime,
@@ -410,6 +441,7 @@ export default function VrmAvatar({
             voiceEnergy,
             lead
           );
+          if (side === "right" && waveWeight > 0) angles = applyWave(angles, waveTime, waveWeight);
           poseMirrored(side, "Shoulder", 0, 0, angles.shZ);
           poseMirrored(side, "UpperArm", angles.uaX, angles.uaY, angles.uaZ);
           poseMirrored(side, "LowerArm", angles.laX, angles.laY, angles.laZ);
@@ -493,6 +525,7 @@ export default function VrmAvatar({
       let thinkWeight = 0;
       let voiceEnergy = 0;
       let gestureTime = 0;
+      let waveTime = greetRef.current ? 0 : -1;
 
       const animate = () => {
         if (disposed || !renderer || !vrm) return;
@@ -500,6 +533,7 @@ export default function VrmAvatar({
         const delta = Math.min(clock.getDelta(), 0.05);
         const time = clock.elapsedTime;
         const activeState = stateRef.current;
+        if (waveTime >= 0) waveTime = waveTime < WAVE_DURATION ? waveTime + delta : -1;
 
         // 1. Randomized natural eye blink (with occasional double-blink).
         if (blinkProgress < 0 && time >= nextBlinkAt) {
@@ -545,7 +579,7 @@ export default function VrmAvatar({
         if (manager) {
           const moodTargets = stateMoodTargets[activeState];
           for (const preset of MOOD_PRESETS) {
-            const nextVal = damp(exprValues[preset] ?? 0, moodTargets[preset], 6, delta);
+            const nextVal = damp(exprValues[preset] ?? 0, preset === "happy" ? Math.max(moodTargets.happy, waveWeightAt(waveTime) * 0.5) : moodTargets[preset], 6, delta);
             exprValues[preset] = nextVal;
             if (manager.getExpression(preset)) manager.setValue(preset, nextVal);
           }
@@ -590,7 +624,7 @@ export default function VrmAvatar({
         voiceEnergy = damp(voiceEnergy, targetVoice, 6.5, delta);
         gestureTime += delta * (0.45 + speakWeight * (0.30 + 0.65 * voiceEnergy));
 
-        applyInterviewPosture(time, gestureTime, nodAmount, speakWeight, listenWeight, thinkWeight, voiceEnergy);
+        applyInterviewPosture(time, gestureTime, nodAmount, speakWeight, listenWeight, thinkWeight, voiceEnergy, waveTime);
         vrm.scene.position.y = 0.005 * Math.sin(time * 1.35);
         vrm.update(delta);
         renderer.render(scene, camera);
