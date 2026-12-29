@@ -76,9 +76,9 @@ export default function LoginForm({ configured, confirmationError }: { configure
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-[#f7f8fa] px-4 py-10 sm:px-8 sm:py-16">
+    <main className="flex min-h-screen items-center justify-center bg-[#f7f8fa] px-3 py-4 sm:px-8 sm:py-16">
       <div className="grid w-full max-w-[1140px] overflow-hidden rounded-lg bg-white shadow-[0_16px_28px_-12px_rgba(15,23,42,0.28)] md:grid-cols-[5fr_7fr]">
-        <aside className="flex flex-col bg-[linear-gradient(115deg,#14294b_0%,#061432_55%,#122749_100%)] p-7 text-white sm:p-10">
+        <aside className="order-2 flex flex-col bg-[linear-gradient(115deg,#14294b_0%,#061432_55%,#122749_100%)] p-7 text-white sm:p-10 md:order-none">
           <Link href="/" className="mb-5 flex w-fit items-center gap-2.5" aria-label="Aizuchi.AI — Home">
             <svg aria-hidden="true" viewBox="0 0 36 40" fill="none" className="h-10 w-9 shrink-0">
               <rect x="2" y="4" width="32" height="32" rx="8" fill="#1b2a4a" />
@@ -135,7 +135,7 @@ export default function LoginForm({ configured, confirmationError }: { configure
           </figure>
         </aside>
 
-        <section aria-labelledby="login-heading" className="flex flex-col p-7 sm:p-10">
+        <section aria-labelledby="login-heading" className="order-1 flex flex-col p-6 sm:p-10 md:order-none">
 
 
           <div className="mx-auto w-full max-w-[440px]">

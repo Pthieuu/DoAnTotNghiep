@@ -142,7 +142,7 @@ export default function SummaryClient({
         <p>Unanswered questions were not graded and not penalized as 0. Displayed score is provisional for the submitted portion.</p>
       </section>}
 
-      <div className="bg-white rounded-3xl p-8 border border-surface-container shadow-sm flex flex-col md:flex-row items-center gap-8 md:gap-16 justify-center">
+      <div className="bg-white rounded-3xl p-5 sm:p-8 border border-surface-container shadow-sm flex flex-col md:flex-row items-center gap-6 sm:gap-8 md:gap-16 justify-center">
         <div className="text-center">
           <div className="relative size-40 md:size-48 flex items-center justify-center mx-auto">
             <svg className="absolute inset-0 w-full h-full transform -rotate-90" viewBox="0 0 100 100">
@@ -182,7 +182,7 @@ export default function SummaryClient({
       <p className="text-sm text-on-surface-variant">Practice scores do not predict actual interview outcomes. Only compare practice sessions with identical evaluation scope.</p>
 
       <div className="grid md:grid-cols-2 gap-6">
-        <div className="bg-emerald-50 rounded-2xl p-6 border border-emerald-100 h-full">
+        <div className="bg-emerald-50 rounded-2xl p-4 sm:p-6 border border-emerald-100 h-full">
           <h3 className="text-lg font-bold text-emerald-900 mb-4 flex items-center gap-2">
             <Icon name="thumb_up" /> Strengths
           </h3>
@@ -196,7 +196,7 @@ export default function SummaryClient({
           </ul>
         </div>
         
-        <div className="bg-rose-50 rounded-2xl p-6 border border-rose-100 h-full">
+        <div className="bg-rose-50 rounded-2xl p-4 sm:p-6 border border-rose-100 h-full">
           <h3 className="text-lg font-bold text-rose-900 mb-4 flex items-center gap-2">
             <Icon name="trending_down" /> Areas for Improvement
           </h3>
@@ -211,7 +211,7 @@ export default function SummaryClient({
         </div>
       </div>
 
-      <div className="bg-indigo-50 rounded-2xl p-6 border border-indigo-100">
+      <div className="bg-indigo-50 rounded-2xl p-4 sm:p-6 border border-indigo-100">
         <h3 className="text-lg font-bold text-indigo-900 mb-4 flex items-center gap-2">
           <Icon name="psychology" /> AI Interviewer Recommendations
         </h3>
@@ -226,16 +226,16 @@ export default function SummaryClient({
       </div>
 
       {questionBreakdown.length > 0 && (
-        <section aria-label="Per-Question Score Breakdown" className="bg-white rounded-2xl p-6 border border-surface-container shadow-xs space-y-5">
-          <h3 className="text-lg font-bold text-primary flex items-center gap-2">
+        <section aria-label="Per-Question Score Breakdown" className="bg-white rounded-2xl p-3 sm:p-6 border border-surface-container shadow-xs space-y-5">
+          <h3 className="px-1 text-lg font-bold text-primary flex items-center gap-2 sm:px-0">
             <Icon name="list_alt" /> Question-by-Question Score &amp; Detailed Reasons
           </h3>
           <div className="space-y-4">
             {questionBreakdown.map((item) => {
               const qScore = item.rubric?.totalScore ?? (typeof item.score === "number" ? Math.round(item.score * 10) : null);
               return (
-                <div key={item.questionIndex} className="rounded-xl border border-surface-container bg-surface-container-lowest p-4 space-y-3">
-                  <div className="flex flex-wrap items-start justify-between gap-2">
+                <div key={item.questionIndex} className="rounded-xl border border-surface-container bg-surface-container-lowest p-3 sm:p-4 space-y-3">
+                  <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:justify-between">
                     <div className="space-y-1 flex-1 min-w-0">
                       <span className="text-xs font-bold uppercase tracking-wider text-secondary">Question {item.questionIndex + 1}</span>
                       <p className="text-sm font-semibold text-primary">{item.questionText}</p>
@@ -260,9 +260,9 @@ export default function SummaryClient({
                   {item.rubric?.criteria && item.rubric.criteria.length > 0 ? (
                     <ul className="space-y-1.5 text-xs">
                       {item.rubric.criteria.map((c) => (
-                        <li key={c.id} className="flex items-start gap-2 text-on-surface-variant">
-                          <span className="font-mono font-bold text-primary shrink-0 w-10">{c.id}</span>
-                          <span className="shrink-0 font-semibold text-secondary w-16">
+                        <li key={c.id} className="flex items-start gap-1.5 sm:gap-2 text-on-surface-variant">
+                          <span className="font-mono font-bold text-primary shrink-0 w-8 sm:w-10">{c.id}</span>
+                          <span className="shrink-0 font-semibold text-secondary w-12 sm:w-16">
                             {c.status === "scored" ? `${c.level}/4` : c.status === "not_applicable" ? "N/A" : "Missing"}
                           </span>
                           <span>{c.reason}</span>

@@ -42,6 +42,32 @@ const statuses: Record<string, { label: string; className: string }> = {
   },
 };
 
+type HistorySessionView = { id: string; status: string; completed_at?: string | null; created_at?: string | null };
+
+function sessionView(session: HistorySessionView) {
+  const timestamp = session.completed_at || session.created_at;
+  const date = timestamp ? new Date(timestamp) : null;
+  const statusConfig = statuses[session.status] || { label: session.status, className: "bg-slate-100 text-slate-600" };
+  const action = session.status === "completed" ? (
+    <Link
+      href={`/summary?sessionId=${session.id}`}
+      className="inline-flex items-center gap-1 rounded-lg bg-surface-container px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-secondary hover:text-white"
+    >
+      View Results
+      <Icon name="arrow_forward" className="text-[14px]" />
+    </Link>
+  ) : session.status === "in_progress" ? (
+    <Link
+      href={`/interview-room?sessionId=${session.id}`}
+      className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-secondary"
+    >
+      Resume
+      <Icon name="play_arrow" className="text-[14px]" />
+    </Link>
+  ) : null;
+  return { dateText: date && !Number.isNaN(date.getTime()) ? dateFormat.format(date) : "Unknown", statusConfig, action };
+}
+
 export default async function InterviewHistoryPage({
   searchParams,
 }: {
@@ -155,8 +181,34 @@ export default async function InterviewHistoryPage({
             </nav>
           </div>
 
+          {/* Mobile cards */}
+          <ul aria-label="Interview history" className="divide-y divide-surface-container md:hidden">
+            {sessions.map((session) => {
+              const view = sessionView(session);
+              return (
+                <li key={session.id} className="flex flex-col gap-2 py-4">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="font-semibold text-primary break-words">{session.title}</p>
+                      <p className="mt-0.5 text-xs text-on-surface-variant">{session.company || "Company not specified"}</p>
+                    </div>
+                    <span className={`inline-block shrink-0 rounded-full px-2.5 py-0.5 text-xs font-semibold ${view.statusConfig.className}`}>
+                      {view.statusConfig.label}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-on-surface-variant">
+                    <span>{view.dateText}</span>
+                    <span className="rounded-md bg-surface-container-low px-2 py-0.5 font-semibold text-primary">{session.level || "Not set"}</span>
+                    <span className="font-semibold text-primary">Score: {historyScore(session)}</span>
+                  </div>
+                  {view.action && <div>{view.action}</div>}
+                </li>
+              );
+            })}
+          </ul>
+
           {/* Table */}
-          <div className="overflow-x-auto">
+          <div className="hidden overflow-x-auto md:block">
             <table aria-label="Interview history table" className="w-full border-collapse text-left text-sm">
               <thead className="bg-surface-container-low text-xs text-on-surface-variant">
                 <tr>
@@ -170,17 +222,11 @@ export default async function InterviewHistoryPage({
               </thead>
               <tbody className="divide-y divide-surface-container">
                 {sessions.map((session) => {
-                  const timestamp = session.completed_at || session.created_at;
-                  const date = timestamp ? new Date(timestamp) : null;
-                  const statusConfig = statuses[session.status] || {
-                    label: session.status,
-                    className: "bg-slate-100 text-slate-600",
-                  };
-
+                  const view = sessionView(session);
                   return (
                     <tr key={session.id} className="transition-colors hover:bg-surface">
                       <td className="whitespace-nowrap p-3 text-on-surface-variant">
-                        {date && !Number.isNaN(date.getTime()) ? dateFormat.format(date) : "Unknown"}
+                        {view.dateText}
                       </td>
                       <td className="p-3">
                         <p className="font-semibold text-primary">{session.title}</p>
@@ -198,37 +244,20 @@ export default async function InterviewHistoryPage({
                       </td>
                       <td className="whitespace-nowrap p-3">
                         <span
-                          className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${statusConfig.className}`}
+                          className={`inline-block rounded-full px-2.5 py-0.5 text-xs font-semibold ${view.statusConfig.className}`}
                         >
-                          {statusConfig.label}
+                          {view.statusConfig.label}
                         </span>
                       </td>
                       <td className="whitespace-nowrap p-3 text-right">
-                        {session.status === "completed" ? (
-                          <Link
-                            href={`/summary?sessionId=${session.id}`}
-                            className="inline-flex items-center gap-1 rounded-lg bg-surface-container px-3 py-1.5 text-xs font-semibold text-primary transition-colors hover:bg-secondary hover:text-white"
-                          >
-                            View Results
-                            <Icon name="arrow_forward" className="text-[14px]" />
-                          </Link>
-                        ) : session.status === "in_progress" ? (
-                          <Link
-                            href={`/interview-room?sessionId=${session.id}`}
-                            className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-secondary"
-                          >
-                            Resume
-                            <Icon name="play_arrow" className="text-[14px]" />
-                          </Link>
-                        ) : (
-                          <span className="text-on-surface-variant">—</span>
-                        )}
+                        {view.action ?? <span className="text-on-surface-variant">—</span>}
                       </td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
+          </div>
 
             {/* Empty State */}
             {!error && sessions.length === 0 && (
@@ -255,7 +284,6 @@ export default async function InterviewHistoryPage({
                 </div>
               </div>
             )}
-          </div>
 
           {/* Pagination Controls */}
           {!error && filteredCount > pageSize && (

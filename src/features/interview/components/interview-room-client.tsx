@@ -11,7 +11,7 @@ import type { RubricResult } from "@/features/interview/lib/interview-rubric";
 import type { WeaknessPracticeSession } from "@/features/practice/lib/weakness-practice";
 import WeaknessPracticeGoals from "@/features/practice/components/weakness-practice-goals";
 
-type AIState = "idle" | "speaking" | "listening" | "thinking";
+type AIState = "idle" | "connecting" | "speaking" | "listening" | "thinking";
 
 type StoredQuestion = { text: string; translation: string; focus?: string };
 
@@ -124,6 +124,8 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
   const [showExitModal, setShowExitModal] = useState(false);
   const [isFinishing, setIsFinishing] = useState(false);
   const [finishError, setFinishError] = useState("");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [isDiscarding, setIsDiscarding] = useState(false);
   const finishingRef = useRef(false);
   const hasAutoStartedRef = useRef<number | null>(null);
   const autoSubmitTriggeredRef = useRef(false);
@@ -154,6 +156,7 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
   const handleExitClick = useCallback(() => {
     live.stop();
     setFinishError("");
+    setConfirmDiscard(false);
     setShowExitModal(true);
   }, [live]);
 
@@ -178,9 +181,11 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
     ? "thinking"
     : live.state === "speaking"
       ? "speaking"
-      : live.state === "listening" || live.state === "connecting"
-        ? "listening"
-        : "idle";
+      : live.state === "connecting"
+        ? "connecting"
+        : live.state === "listening"
+          ? "listening"
+          : "idle";
 
   // 1. Auto-read question on start or when advancing to next question
   useEffect(() => {
@@ -287,6 +292,26 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
     }
   }
 
+  async function discardSession() {
+    if (!session || finishingRef.current || isSubmittingRef.current || isSubmitting) return;
+    finishingRef.current = true;
+    setIsFinishing(true);
+    setIsDiscarding(true);
+    setFinishError("");
+    live.stop();
+    try {
+      const response = await fetch(`/api/interviews/${session.id}`, { method: "DELETE" });
+      const data = await response.json();
+      if (!response.ok || data.deleted !== true) throw new Error(data.error || "Could not discard the interview session.");
+      router.push("/dashboard");
+    } catch (error) {
+      setFinishError(error instanceof Error ? error.message : "Could not discard the interview session.");
+      setIsFinishing(false);
+      setIsDiscarding(false);
+      finishingRef.current = false;
+    }
+  }
+
   if (!session) {
     return (
       <div className="flex flex-col items-center justify-center p-12 text-center bg-white rounded-2xl border border-surface-container m-4 shadow-sm">
@@ -380,7 +405,7 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
       {/* 2. Main Workspace: Video meeting grid + Right chat panel */}
       <div className="flex flex-col lg:flex-row gap-4 flex-1 min-h-0 items-stretch">
         {/* Left & Center: Video Meeting Area */}
-        <div className={`flex-1 flex flex-col md:flex-row gap-4 min-h-[440px] lg:min-h-0 transition-all ${showChat ? "" : "w-full"}`}>
+        <div className={`flex-1 flex flex-col md:flex-row gap-4 min-h-[300px] md:min-h-[440px] lg:min-h-0 transition-all ${showChat ? "" : "w-full"}`}>
           {/* Main Stage: AI Interviewer (dominant flex-1) */}
           <AIInterviewer
             aiState={aiState}
@@ -391,6 +416,7 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
               void live.start();
             }}
             getSpeechMetrics={live.getSpeechMetrics}
+            greetOnReady={Boolean(session.opening)}
           >
             {/* If in PiP mode, CandidateTile floats inside AIInterviewer */}
             {isPip && (
@@ -411,7 +437,7 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
 
           {/* Companion Column: Candidate Tile (Compact!) + STAR Tips */}
           {!isPip && (
-            <div className="w-full md:w-60 lg:w-72 shrink-0 flex flex-col gap-3">
+            <div className="hidden w-full md:flex md:w-60 lg:w-72 shrink-0 flex-col gap-3">
               <CandidateTile
                 micActive={isListening}
                 isPaused={isPaused}
@@ -472,7 +498,7 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
 
         {/* Right side: Conversation panel */}
         {showChat && (
-          <div className="w-full lg:w-[380px] xl:w-[420px] flex flex-col shrink-0 min-h-[380px] lg:min-h-0 animate-in fade-in duration-200">
+          <div className="w-full lg:w-[380px] xl:w-[420px] flex flex-col shrink-0 min-h-[320px] sm:min-h-[380px] lg:min-h-0 animate-in fade-in duration-200">
             <div className="flex-1 flex flex-col bg-white border border-surface-container rounded-3xl shadow-sm overflow-hidden h-full max-h-[78vh]">
               {/* Panel Header */}
               <div className="px-4 py-3 border-b border-surface-container bg-surface-container-lowest shrink-0 flex items-center justify-between">
@@ -742,9 +768,26 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
                   className="w-full py-2.5 px-4 rounded-xl border border-surface-container hover:bg-surface-container text-primary font-semibold transition-colors flex items-center justify-center gap-2"
                 >
                   <Icon name="assessment" />
-                  <span>{isFinishing ? "Ending session..." : "End Early & View Results"}</span>
+                  <span>{isFinishing && !isDiscarding ? "Ending session..." : "End Early & View Results"}</span>
                 </button>
               )}
+
+              {confirmDiscard && (
+                <p role="alert" className="rounded-lg bg-error-container p-3 text-xs text-on-error-container">
+                  This permanently deletes this interview session{session.turns.length > 0 ? ` and its ${session.turns.length} saved answer(s)` : ""}. It cannot be undone.
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={() => confirmDiscard ? void discardSession() : setConfirmDiscard(true)}
+                disabled={isFinishing || isSubmitting}
+                className={`w-full py-2.5 px-4 rounded-xl border font-semibold transition-colors flex items-center justify-center gap-2 disabled:opacity-50 ${
+                  confirmDiscard ? "border-rose-600 bg-rose-600 text-white hover:bg-rose-700" : "border-rose-200 text-rose-700 hover:bg-rose-50"
+                }`}
+              >
+                <Icon name="logout" />
+                <span>{isDiscarding ? "Deleting session..." : confirmDiscard ? "Yes, Delete & Exit" : "Exit Without Saving"}</span>
+              </button>
 
               <button
                 type="button"
@@ -812,7 +855,7 @@ function InterviewHeader({
           <span className="text-surface-container-highest">·</span>
           <span className="flex items-center gap-1.5">
             <Icon name="translate" className="text-sm text-secondary" />
-            <span>{session.interviewLanguage === 'ja' ? 'Japanese' : 'English'}</span>
+            <span>{session.interviewLanguage === 'ja' ? 'Japanese' : 'Vietnamese'}</span>
           </span>
           <span className="text-surface-container-highest">·</span>
           <span className="flex items-center gap-1.5 text-secondary font-mono font-semibold">
@@ -862,6 +905,7 @@ function AIInterviewer({
   isCompleted,
   onStartSpeech,
   getSpeechMetrics,
+  greetOnReady,
   children,
 }: {
   aiState: AIState;
@@ -869,10 +913,11 @@ function AIInterviewer({
   isCompleted: boolean;
   onStartSpeech?: () => void;
   getSpeechMetrics?: () => { volume: number; low: number; mid: number; high: number };
+  greetOnReady?: boolean;
   children?: React.ReactNode;
 }) {
   return (
-    <div className="relative flex-1 min-h-[380px] sm:min-h-[440px] rounded-3xl bg-white border border-surface-container shadow-sm overflow-hidden flex flex-col justify-between p-4">
+    <div className="relative flex-1 min-h-[300px] sm:min-h-[440px] rounded-3xl bg-white border border-surface-container shadow-sm overflow-hidden flex flex-col justify-between p-4">
       {/* Background Atmosphere */}
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-60"
@@ -896,8 +941,9 @@ function AIInterviewer({
       {/* 3D Avatar Center */}
       <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
         <VrmAvatar
-          state={aiState === "idle" ? "idle" : aiState}
+          state={aiState === "connecting" ? "idle" : aiState}
           getSpeechMetrics={getSpeechMetrics}
+          greetOnReady={greetOnReady}
           className="h-full w-full min-h-0 rounded-none"
         />
       </div>
@@ -920,6 +966,7 @@ function AIStatus({ aiState }: { aiState: AIState }) {
   const isSpeaking = aiState === "speaking";
   const isListening = aiState === "listening";
   const isThinking = aiState === "thinking";
+  const isConnecting = aiState === "connecting";
 
   return (
     <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/85 backdrop-blur-md text-white border border-white/20 shadow-sm transition-all duration-300">
@@ -931,6 +978,7 @@ function AIStatus({ aiState }: { aiState: AIState }) {
           className={`relative inline-flex rounded-full size-2 transition-colors ${
             isSpeaking ? "bg-[#a4f2e5]" :
             isThinking ? "bg-[#f2caa4]" :
+            isConnecting ? "bg-amber-300 animate-pulse" :
             isListening ? "bg-[#ffdad6]" :
             "bg-[#a4cbff]"
           }`}
@@ -943,6 +991,8 @@ function AIStatus({ aiState }: { aiState: AIState }) {
             ? "AI Listening..."
             : isThinking
             ? "AI Thinking..."
+            : isConnecting
+            ? "Đang kết nối..."
             : "AI Ready"}
       </span>
       {isSpeaking && (
@@ -1190,7 +1240,7 @@ function InterviewControls({
       )}
 
       {/* Floating meeting action bar */}
-      <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2 rounded-full bg-white/95 border border-surface-container shadow-md backdrop-blur-md flex-wrap justify-center">
+      <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3 px-3 sm:px-4 py-2 rounded-2xl sm:rounded-full bg-white/95 border border-surface-container shadow-md backdrop-blur-md flex-wrap justify-center">
         {/* 1. Mic toggle button */}
         <button
           type="button"
