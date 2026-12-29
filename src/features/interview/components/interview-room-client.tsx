@@ -405,7 +405,7 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
       {/* 2. Main Workspace: Video meeting grid + Right chat panel */}
       <div className="flex flex-col lg:flex-row gap-4 flex-1 min-h-0 items-stretch">
         {/* Left & Center: Video Meeting Area */}
-        <div className={`flex-1 flex flex-col md:flex-row gap-4 min-h-[440px] lg:min-h-0 transition-all ${showChat ? "" : "w-full"}`}>
+        <div className={`flex-1 flex flex-col md:flex-row gap-4 min-h-[300px] md:min-h-[440px] lg:min-h-0 transition-all ${showChat ? "" : "w-full"}`}>
           {/* Main Stage: AI Interviewer (dominant flex-1) */}
           <AIInterviewer
             aiState={aiState}
@@ -437,7 +437,7 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
 
           {/* Companion Column: Candidate Tile (Compact!) + STAR Tips */}
           {!isPip && (
-            <div className="w-full md:w-60 lg:w-72 shrink-0 flex flex-col gap-3">
+            <div className="hidden w-full md:flex md:w-60 lg:w-72 shrink-0 flex-col gap-3">
               <CandidateTile
                 micActive={isListening}
                 isPaused={isPaused}
@@ -498,7 +498,7 @@ export function InterviewRoomTurn({ session, initialTextMode = false, onTextMode
 
         {/* Right side: Conversation panel */}
         {showChat && (
-          <div className="w-full lg:w-[380px] xl:w-[420px] flex flex-col shrink-0 min-h-[380px] lg:min-h-0 animate-in fade-in duration-200">
+          <div className="w-full lg:w-[380px] xl:w-[420px] flex flex-col shrink-0 min-h-[320px] sm:min-h-[380px] lg:min-h-0 animate-in fade-in duration-200">
             <div className="flex-1 flex flex-col bg-white border border-surface-container rounded-3xl shadow-sm overflow-hidden h-full max-h-[78vh]">
               {/* Panel Header */}
               <div className="px-4 py-3 border-b border-surface-container bg-surface-container-lowest shrink-0 flex items-center justify-between">
@@ -855,7 +855,7 @@ function InterviewHeader({
           <span className="text-surface-container-highest">·</span>
           <span className="flex items-center gap-1.5">
             <Icon name="translate" className="text-sm text-secondary" />
-            <span>{session.interviewLanguage === 'ja' ? 'Japanese' : 'English'}</span>
+            <span>{session.interviewLanguage === 'ja' ? 'Japanese' : 'Vietnamese'}</span>
           </span>
           <span className="text-surface-container-highest">·</span>
           <span className="flex items-center gap-1.5 text-secondary font-mono font-semibold">
@@ -917,7 +917,7 @@ function AIInterviewer({
   children?: React.ReactNode;
 }) {
   return (
-    <div className="relative flex-1 min-h-[380px] sm:min-h-[440px] rounded-3xl bg-white border border-surface-container shadow-sm overflow-hidden flex flex-col justify-between p-4">
+    <div className="relative flex-1 min-h-[300px] sm:min-h-[440px] rounded-3xl bg-white border border-surface-container shadow-sm overflow-hidden flex flex-col justify-between p-4">
       {/* Background Atmosphere */}
       <div
         className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-60"
@@ -1240,7 +1240,7 @@ function InterviewControls({
       )}
 
       {/* Floating meeting action bar */}
-      <div className="flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-2 rounded-full bg-white/95 border border-surface-container shadow-md backdrop-blur-md flex-wrap justify-center">
+      <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-3 px-3 sm:px-4 py-2 rounded-2xl sm:rounded-full bg-white/95 border border-surface-container shadow-md backdrop-blur-md flex-wrap justify-center">
         {/* 1. Mic toggle button */}
         <button
           type="button"

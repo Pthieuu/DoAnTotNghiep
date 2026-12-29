@@ -8,11 +8,11 @@ export default function RubricDetails({ rubric }: { rubric: RubricResult }) {
       <div className="overflow-x-auto">
         <table className="w-full text-left border-collapse">
           <caption className="text-left mb-2">Rubric criteria version {rubric.version}</caption>
-          <thead><tr><th className="p-2">Criterion</th><th className="p-2">Level /4</th><th className="p-2">Evidence and Reason</th></tr></thead>
+          <thead className="hidden sm:table-header-group"><tr><th className="p-2">Criterion</th><th className="p-2">Level /4</th><th className="p-2">Evidence and Reason</th></tr></thead>
           <tbody>{CRITERIA.map(def => {
             const c = rubric.criteria.find(item => item.id === def.id);
             if (!c) return null;
-            return <tr key={c.id} className="border-t border-surface-container"><td className="p-2">{def.name} ({def.weight}%)</td><td className="p-2">{c.status === "scored" ? c.level : c.status === "not_applicable" ? "Not applicable" : "Insufficient data"}</td><td className="p-2">{c.evidence && <blockquote>“{c.evidence}”</blockquote>}<p>{c.reason}</p></td></tr>;
+            return <tr key={c.id} className="block border-t border-surface-container py-2 sm:table-row sm:py-0"><td className="inline font-semibold sm:table-cell sm:p-2 sm:font-normal">{def.name} ({def.weight}%)</td><td className="inline sm:table-cell sm:p-2"><span className="sm:hidden"> · Level </span>{c.status === "scored" ? c.level : c.status === "not_applicable" ? "Not applicable" : "Insufficient data"}</td><td className="mt-1 block sm:mt-0 sm:table-cell sm:p-2">{c.evidence && <blockquote>“{c.evidence}”</blockquote>}<p>{c.reason}</p></td></tr>;
           })}</tbody>
         </table>
       </div>
