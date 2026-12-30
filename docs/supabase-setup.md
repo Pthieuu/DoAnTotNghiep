@@ -86,14 +86,22 @@ Sau đó khởi động lại Next.js. Không cần `OPENAI_API_KEY` khi dùng O
 
 Khóa dịch vụ chỉ được đọc trong Route Handler phía máy chủ. PDF có text được trích xuất bằng `pdf-parse`, DOCX bằng `mammoth`; PDF scan gửi OCR qua Google Cloud Vision. Thiếu cấu hình provider hoặc OCR key cần thiết sẽ tạo trạng thái lỗi có lý do, không báo thành công giả. Upload mới không xóa bản đã dùng trước đó cho đến khi trích xuất thành công. Tệp/Dữ liệu được phục vụ theo tài khoản đã đăng nhập và link tải có thời hạn 5 phút.
 
-`POST /api/cv`, `GET/PUT/DELETE /api/cv` và `POST /api/cv/[id]/process` là API CV. Dữ liệu AI gốc (`extracted_data`), bản nháp (`edited_data`) và bản đã xác nhận (`confirmed_data`) được lưu riêng; nút xác nhận chỉ báo thành công sau khi Supabase ghi xong, và My Profile không bị sửa. Hiện chưa có API tạo buổi phỏng vấn/câu hỏi để gắn CV vào lịch sử phỏng vấn.
+`POST /api/cv`, `GET/PUT/DELETE /api/cv` và `POST /api/cv/[id]/process` là API CV. Dữ liệu AI gốc (`extracted_data`), bản nháp (`edited_data`) và bản đã xác nhận (`confirmed_data`) được lưu riêng; nút xác nhận chỉ báo thành công sau khi Supabase ghi xong, và My Profile không bị sửa.
 
 ## Dữ liệu dashboard
 
-Chạy migration `supabase/migrations/202609290001_create_interview_sessions.sql` trong Supabase SQL Editor. Migration tạo bảng buổi phỏng vấn và bật Row Level Security để tài khoản chỉ đọc/sửa dữ liệu có `user_id` bằng `auth.uid()`.
+Chạy migration `supabase/migrations/202609290001_create_interview_sessions.sql` trong Supabase SQL Editor để tạo bảng buổi phỏng vấn. Để tạo buổi mới từ CV, chạy theo thứ tự các migration CV `202609300001_create_candidate_cvs.sql`, `202609300002_extend_candidate_cvs.sql`, tiếp theo `202609300003_extend_interview_sessions.sql` và `202609300004_create_interview_answers.sql`. Hai migration cuối thêm cấu hình phỏng vấn, danh sách câu hỏi được giữ phía server và bảng lưu câu trả lời theo từng câu. Các bảng bật Row Level Security để tài khoản chỉ thao tác dữ liệu của chính mình.
 
-Dashboard tính số buổi hoàn tất và điểm trung bình từ các hàng có `status = 'completed'` cùng `score`. Các buổi chưa hoàn tất được liệt kê nhưng không tính vào KPI. Hiện ứng dụng chưa có tính năng tạo/lưu buổi phỏng vấn; bảng chỉ bắt đầu có dữ liệu khi chức năng đó hoặc một API ghi dữ liệu được bổ sung. Không nhập lại các số liệu demo cũ như thể đó là kết quả thật.
+Dashboard tính số buổi hoàn tất và điểm trung bình từ các hàng có `status = 'completed'` cùng `score`. Các buổi chưa hoàn tất được liệt kê nhưng không tính vào KPI. `/interview-setup` yêu cầu người dùng đăng nhập và có CV ở trạng thái `confirmed`. Khi gửi cấu hình, `POST /api/interviews` tạo câu hỏi bằng `CV_AI_PROVIDER` rồi lưu cấu hình và snapshot CV vào `interview_sessions`; API chỉ trả metadata, không gửi cả bộ câu hỏi lên màn hình thiết lập. Interview Room tải một câu hiện tại. Sau khi ứng viên gửi câu trả lời, `POST /api/interviews/[id]/answers` lưu câu đó và trả câu tiếp theo. Migration `202609300004_create_interview_answers.sql` cần được áp dụng để bật lưu câu trả lời; sau câu cuối, session được đánh dấu hoàn tất. Nút **Nghe câu hỏi** phát câu tiếng Nhật bằng Speech Synthesis của trình duyệt nếu có; nhận câu trả lời qua microphone chưa được kết nối.
 
 Tài liệu chính thức:
 - https://supabase.com/docs/guides/auth/server-side/creating-a-client
 - https://supabase.com/docs/guides/getting-started/tutorials/with-nextjs
+
+### Interview opening (2026-11-20)
+
+Apply `supabase/migrations/202611200001_interview_opening.sql` before deploying the interview-opening feature. It adds nullable `interview_sessions.self_introduction`, protected by the session's existing ownership RLS. No backfill is required: sessions already containing scored answers resume at their current question.
+
+New unanswered sessions first show Hiro's fixed greeting and invite a self-introduction. Voice finish phrases or the submit button save this separately through `/api/interviews/[id]/introduction`; pauses do not advance. Text entry is available without microphone permission. The saved introduction appears in the room and results, is not graded, and does not change question count or rubric scores. Missing migration produces a session load error rather than silently skipping this step.
+
+Verify with `node --test tests/interview/interview-opening*.test.mjs tests/practice/weakness-practice-room.test.mjs tests/practice/weakness-practice-journey.test.mjs`. Also smoke-test a new session with real Gemini Live: hear the greeting, pause mid-introduction, explicitly submit, and confirm the first planned question follows. Check reload after saving, text-only input, and resume a session that already has answers.

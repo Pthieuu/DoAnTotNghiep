@@ -1,5 +1,5 @@
-import { createClient } from "@/lib/supabase/server";
-import { checkRequest, json } from "@/lib/auth-http";
+import { createClient } from "@/shared/supabase/server";
+import { checkRequest, json } from "@/features/auth/lib/auth-http";
 
 export async function POST(request: Request) {
   const failure = checkRequest(request);

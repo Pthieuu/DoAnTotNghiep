@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation";
-import LoginForm from "@/components/login-form";
-import { getUser } from "@/lib/auth";
-import { supabaseConfig } from "@/lib/supabase/config";
+import LoginForm from "@/features/auth/components/login-form";
+import { getUser } from "@/features/auth/lib/auth";
+import { supabaseConfig } from "@/shared/supabase/config";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   if (await getUser()) redirect("/dashboard");
